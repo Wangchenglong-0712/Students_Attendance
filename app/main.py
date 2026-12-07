@@ -143,6 +143,19 @@ def create_app(db_path=None) -> FastAPI:
                      "weekdays": services.WEEKDAYS,
                      "type_label": services.TYPE_LABEL})
 
+    @app.post("/student/{student_id}/update")
+    async def update_student_info(request: Request, student_id: str):
+        form = await request.form()
+        try:
+            new_id = services.update_student(
+                app.state.conn, student_id,
+                form.get("name", ""), form.get("student_id", ""),
+                form.get("major", ""), form.get("class_name", ""),
+                form.get("grade", ""))
+        except ValueError as e:
+            return _redirect(f"/student/{student_id}", err=str(e))
+        return _redirect(f"/student/{new_id}", msg="个人信息已更新")
+
     @app.post("/student/{student_id}/records")
     async def add_records(request: Request, student_id: str):
         if services.get_student(app.state.conn, student_id) is None:

@@ -20,6 +20,25 @@
 </div>
 
 <div class="card">
+  <h2>修改个人信息</h2>
+  <form action="/student/{{ student['student_id'] }}/update" method="post">
+    <div>
+      <label>姓名 <input type="text" name="name" value="{{ student['name'] }}" required></label>
+      <label>学号 <input type="text" name="student_id" value="{{ student['student_id'] }}" required></label>
+    </div>
+    <div>
+      <label>专业 <input type="text" name="major" value="{{ student['major'] or '' }}"></label>
+      <label>班级 <input type="text" name="class_name" value="{{ student['class_name'] or '' }}"></label>
+      <label>年级 <input type="text" name="grade" value="{{ student['grade'] or '' }}"></label>
+    </div>
+    <div>
+      <button type="submit">保存</button>
+      <span class="muted">修改学号后，该生已有的缺勤记录会一并转移到新学号</span>
+    </div>
+  </form>
+</div>
+
+<div class="card">
   <h2>登记缺勤</h2>
   <form action="/student/{{ student['student_id'] }}/records" method="post">
     <div>

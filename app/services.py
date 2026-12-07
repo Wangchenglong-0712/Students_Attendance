@@ -116,6 +116,38 @@ def get_student(conn: sqlite3.Connection, student_id: str):
                         (student_id,)).fetchone()
 
 
+def update_student(conn: sqlite3.Connection, student_id: str, name, new_student_id,
+                   major, class_name, grade) -> str:
+    """修改学生个人信息，返回新学号。
+
+    - 姓名、学号必填且去首尾空白；
+    - 学号变更时同步迁移该生的缺勤记录（避免记录变成孤儿）；
+    - 其他列（extra_json）保持不变。
+    """
+    name = str(name or "").strip()
+    new_student_id = str(new_student_id or "").strip()
+    if not name:
+        raise ValueError("姓名不能为空")
+    if not new_student_id:
+        raise ValueError("学号不能为空")
+    if get_student(conn, student_id) is None:
+        raise ValueError("该学生不存在")
+    if new_student_id != student_id:
+        if get_student(conn, new_student_id) is not None:
+            raise ValueError(f"学号已存在：{new_student_id}")
+    conn.execute(
+        "UPDATE students SET student_id = ?, name = ?, major = ?, class_name = ?,"
+        " grade = ? WHERE student_id = ?",
+        (new_student_id, name, str(major or "").strip(),
+         str(class_name or "").strip(), str(grade or "").strip(), student_id))
+    if new_student_id != student_id:
+        conn.execute(
+            "UPDATE absence_records SET student_id = ? WHERE student_id = ?",
+            (new_student_id, student_id))
+    conn.commit()
+    return new_student_id
+
+
 # ---------- 缺勤登记 ----------
 
 def validate_input(week, weekday, periods, rtype):

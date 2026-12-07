@@ -374,6 +374,91 @@ def test_delete_record(tmp_path):
     assert "暂无缺勤记录" in page2.text
 
 
+# ---------- 个人信息修改 ----------
+
+def edit_student(client, sid, name=None, new_sid=None, major=None,
+                 cls=None, grade=None):
+    """以默认值提交信息表单，字段为 None 时取原值附近的安全默认。"""
+    data = {"name": name if name is not None else "张三",
+            "student_id": new_sid if new_sid is not None else sid,
+            "major": major if major is not None else "计算机",
+            "class_name": cls if cls is not None else "2班",
+            "grade": grade if grade is not None else "2023"}
+    return client.post(f"/student/{sid}/update", data=data, follow_redirects=False)
+
+
+def test_update_student_profile(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = edit_student(client, "2023010101", name="张三丰",
+                        major="软件工程", cls="3班", grade="2024")
+    assert resp.status_code == 303
+    assert loc(resp).split("?")[0] == "/student/2023010101"
+    assert "个人信息已更新" in loc(resp)
+    page = client.get("/student/2023010101")
+    assert 'value="张三丰"' in page.text          # 表单回显新值
+    assert 'value="软件工程"' in page.text
+    assert "张三丰" in page.text
+    home = client.get("/")                        # 首页名单同步更新
+    assert "张三丰" in home.text and "软件工程" in home.text
+
+
+def test_update_student_id_migrates_records(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    add(client, "2023010101", 5, ["1-2"], "absent")
+    resp = edit_student(client, "2023010101", new_sid="2023010999")
+    assert loc(resp).split("?")[0] == "/student/2023010999"
+    assert "个人信息已更新" in loc(resp)
+    # 旧学号已不可访问
+    old = client.get("/student/2023010101", follow_redirects=False)
+    assert "该学生不存在" in loc(old)
+    # 缺勤记录随学号迁移，统计不丢
+    page = client.get("/student/2023010999", params={"week": 5})
+    assert "旷课 <b class=\"absent\">2 学时</b>" in page.text
+    assert "<td>1-2</td>" in page.text
+    # 新学号可被检索到
+    resp = client.get("/search", params={"q": "2023010999"}, follow_redirects=False)
+    assert loc(resp) == "/student/2023010999"
+
+
+def test_update_student_duplicate_id_rejected(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = edit_student(client, "2023010102", new_sid="2023010101")
+    assert "学号已存在：2023010101" in loc(resp)
+    # 两人均保持原样
+    assert client.get("/student/2023010102").status_code == 200
+    page = client.get("/student/2023010101")
+    assert 'value="张三"' in page.text
+
+
+def test_update_student_empty_required_fields_rejected(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = edit_student(client, "2023010101", name="   ")
+    assert "姓名不能为空" in loc(resp)
+    resp = edit_student(client, "2023010101", new_sid="  ")
+    assert "学号不能为空" in loc(resp)
+    page = client.get("/student/2023010101")      # 数据未被破坏
+    assert 'value="张三"' in page.text
+
+
+def test_update_student_not_found(tmp_path):
+    client = make_client(tmp_path)
+    resp = edit_student(client, "999")
+    assert "该学生不存在" in loc(resp)
+
+
+def test_update_requires_login(tmp_path):
+    client = make_client(tmp_path, login=False)
+    resp = client.post("/student/2023010101/update",
+                       data={"name": "张三", "student_id": "2023010101"},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
+
+
 # ---------- 导出 ----------
 
 def test_export_report(tmp_path):
