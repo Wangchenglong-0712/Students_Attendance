@@ -40,6 +40,7 @@
     <div>
       <label class="period"><input type="radio" name="rtype" value="leave" checked> 请假</label>
       <label class="period"><input type="radio" name="rtype" value="absent"> 旷课</label>
+      <span class="muted">晚班会仅支持旷课（按 2 学时计），选中晚班会时类型必须为旷课</span>
     </div>
     <div>
       <label>备注 <input type="text" name="note" placeholder="选填"></label>
@@ -63,11 +64,15 @@
         <td>{{ type_label[r['type']] }}</td>
         <td>{{ r['note'] or '' }}</td>
         <td class="actions">
+          {% if r['period'] != meeting %}
           <form action="/records/{{ r['id'] }}/type" method="post">
             <input type="hidden" name="student_id" value="{{ student['student_id'] }}">
             <input type="hidden" name="rtype" value="{{ 'absent' if r['type'] == 'leave' else 'leave' }}">
             <button class="plain" type="submit">改为{{ '旷课' if r['type'] == 'leave' else '请假' }}</button>
           </form>
+          {% else %}
+          <span class="muted">晚班会仅支持旷课</span>
+          {% endif %}
           <form action="/records/{{ r['id'] }}/delete" method="post"
                 onsubmit="return confirm('确定删除该记录？');">
             <input type="hidden" name="student_id" value="{{ student['student_id'] }}">

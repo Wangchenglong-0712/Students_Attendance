@@ -263,6 +263,83 @@ def test_no_period_rejected(tmp_path):
     assert "请至少选择一个节次" in loc(resp)
 
 
+# ---------- 晚班会 ----------
+
+def test_meeting_offered_as_period_option(tmp_path):
+    """登记表单提供“晚班会”节次选项。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    page = client.get("/student/2023010101")
+    assert 'value="晚班会"' in page.text
+    assert "晚班会仅支持旷课" in page.text
+
+
+def test_meeting_absent_counts_two_periods(tmp_path):
+    """晚班会缺勤按 1 个节次对计 2 学时，计入旷课。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = add(client, "2023010101", 5, ["晚班会"], "absent", weekday="星期日")
+    assert "登记成功 1 条" in loc(resp)
+    page = client.get("/student/2023010101", params={"week": 5})
+    assert "旷课 <b class=\"absent\">2 学时</b>" in page.text
+    assert "请假 <b class=\"leave\">0 学时</b>" in page.text
+    assert "<td>晚班会</td>" in page.text
+    # 晚班会记录不提供改类型操作，只保留删除
+    assert "改为请假" not in page.text
+    assert "改为旷课" not in page.text
+    assert "/records/" in page.text
+
+
+def test_meeting_leave_rejected(tmp_path):
+    """晚班会只支持旷课：勾选晚班会 + 请假时整单拒绝，不产生任何记录。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = add(client, "2023010101", 5, ["晚班会"], "leave")
+    assert "晚班会只能登记旷课" in loc(resp)
+    # 与普通节次混合提交同样整单拒绝
+    resp = add(client, "2023010101", 5, ["1-2", "晚班会"], "leave")
+    assert "晚班会只能登记旷课" in loc(resp)
+    page = client.get("/student/2023010101")
+    assert "暂无缺勤记录" in page.text
+
+
+def test_meeting_record_cannot_change_to_leave(tmp_path):
+    """服务端同样拒绝把晚班会记录改为请假。"""
+    import re
+
+    client = make_client(tmp_path)
+    import_roster(client)
+    add(client, "2023010101", 5, ["晚班会"], "absent")
+    page = client.get("/student/2023010101")
+    assert re.search(r"/records/\d+/type", page.text) is None  # 页面无改类型按钮
+    rid = client.app.state.conn.execute(
+        "SELECT id FROM absence_records").fetchone()["id"]
+    resp = client.post(f"/records/{rid}/type",
+                       data={"student_id": "2023010101", "rtype": "leave"},
+                       follow_redirects=False)
+    assert "晚班会只能是旷课" in loc(resp)
+    page2 = client.get("/student/2023010101", params={"week": 5})
+    assert "旷课 <b class=\"absent\">2 学时</b>" in page2.text
+    assert "请假 <b class=\"leave\">0 学时</b>" in page2.text
+
+
+def test_export_includes_meeting_detail(tmp_path):
+    """导出报表：晚班会计入旷课合计，明细显示“晚班会（旷）”。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    add(client, "2023010101", 5, ["1-2"], "absent", weekday="星期一")
+    add(client, "2023010101", 5, ["晚班会"], "absent", weekday="星期日")
+    resp = client.get("/export", params={"week": 5})
+    assert resp.status_code == 200
+    wb = load_workbook(io.BytesIO(resp.content))
+    rows = list(wb.active.iter_rows(values_only=True))
+    row = {r[1]: r for r in rows[1:]}["2023010101"]
+    assert row[4] == 4                          # 旷课合计 4 学时
+    assert row[5] is None                       # 请假为 0 → 留空
+    assert row[6] == "星期一：1-2（旷）  星期日：晚班会（旷）"
+    wb.close()
+
+
 def test_update_record_type(tmp_path):
     client = make_client(tmp_path)
     import_roster(client)

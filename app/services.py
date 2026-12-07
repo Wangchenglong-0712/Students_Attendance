@@ -8,7 +8,10 @@ from datetime import datetime
 from openpyxl import Workbook, load_workbook
 
 PERIODS = ["1-2", "3-4", "5-6", "7-8", "9-10", "11-12"]
-PERIOD_ORDER = {p: i for i, p in enumerate(PERIODS)}
+# 晚班会：额外的可登记项，按 1 个节次对计 2 学时，且只支持旷课
+MEETING_PERIOD = "晚班会"
+ALL_PERIODS = PERIODS + [MEETING_PERIOD]
+PERIOD_ORDER = {p: i for i, p in enumerate(ALL_PERIODS)}
 WEEKDAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
 WEEKDAY_ORDER = {w: i for i, w in enumerate(WEEKDAYS)}
 REQUIRED_HEADERS = ["姓名", "学号", "专业", "班级", "年级"]
@@ -126,11 +129,13 @@ def validate_input(week, weekday, periods, rtype):
         raise ValueError("星期必须是星期一至星期日")
     if not periods:
         raise ValueError("请至少选择一个节次")
-    bad = [p for p in periods if p not in PERIODS]
+    bad = [p for p in periods if p not in ALL_PERIODS]
     if bad:
         raise ValueError("非法节次：" + "、".join(bad))
     if rtype not in VALID_TYPES:
         raise ValueError("缺勤类型必须是旷课或请假")
+    if MEETING_PERIOD in periods and rtype == "leave":
+        raise ValueError("晚班会只能登记旷课，不支持请假")
     return week, weekday, list(dict.fromkeys(periods)), rtype
 
 
@@ -166,6 +171,10 @@ def list_records(conn: sqlite3.Connection, student_id: str) -> list:
 def update_record_type(conn: sqlite3.Connection, record_id: int, rtype: str) -> bool:
     if rtype not in VALID_TYPES:
         raise ValueError("缺勤类型必须是旷课或请假")
+    row = conn.execute("SELECT period FROM absence_records WHERE id = ?",
+                       (record_id,)).fetchone()
+    if row is not None and row["period"] == MEETING_PERIOD and rtype == "leave":
+        raise ValueError("晚班会只能是旷课，不支持请假")
     cur = conn.execute("UPDATE absence_records SET type = ? WHERE id = ?",
                        (rtype, record_id))
     conn.commit()

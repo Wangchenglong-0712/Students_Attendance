@@ -92,7 +92,7 @@ def create_app(db_path=None) -> FastAPI:
         return page(request, "index.html",
                     {"students": students, "count": len(students),
                      "export_weeks": services.all_weeks(app.state.conn),
-                     "periods": services.PERIODS})
+                     "periods": services.ALL_PERIODS})
 
     @app.post("/import")
     async def import_roster(file: UploadFile = File(...)):
@@ -138,7 +138,8 @@ def create_app(db_path=None) -> FastAPI:
                     {"student": student, "grouped": grouped,
                      "summary": summary, "weeks": weeks,
                      "week": week, "current": current,
-                     "periods": services.PERIODS,
+                     "periods": services.ALL_PERIODS,
+                     "meeting": services.MEETING_PERIOD,
                      "weekdays": services.WEEKDAYS,
                      "type_label": services.TYPE_LABEL})
 
