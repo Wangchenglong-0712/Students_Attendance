@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS absence_records (
     created_at  TEXT NOT NULL,
     UNIQUE (student_id, week, weekday, period)
 );
+
+CREATE TABLE IF NOT EXISTS admin_auth (
+    id                    INTEGER PRIMARY KEY CHECK (id = 1),
+    username              TEXT NOT NULL,
+    password_hash         TEXT NOT NULL,
+    initial_password_hash TEXT NOT NULL,
+    updated_at            TEXT NOT NULL
+);
 """
 
 OLD_COLUMNS = ["id", "student_id", "week", "period", "type", "note", "created_at"]

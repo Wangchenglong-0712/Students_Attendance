@@ -76,6 +76,15 @@ def test_login_wrong_password(tmp_path):
     assert "session" not in resp.cookies     # 不下发凭据
 
 
+def test_login_non_ascii_username_rejected(tmp_path):
+    """非 ASCII 用户名不应导致 500，而是正常提示账号或密码错误。"""
+    client = make_client(tmp_path, login=False)
+    resp = client.post("/login", data={"username": "张三", "password": PASSWORD},
+                       follow_redirects=False)
+    assert resp.status_code == 200
+    assert "账号或密码错误" in resp.text
+
+
 def test_login_success_and_access(tmp_path):
     client = make_client(tmp_path, login=False)
     resp = client.post("/login",
@@ -106,6 +115,158 @@ def import_roster(client, rows=ROSTER):
                        follow_redirects=False)
     assert resp.status_code == 303, resp.text
     return resp
+
+
+# ---------- 管理员改密 ----------
+
+NEW_PASSWORD = "NewPass2026"
+
+
+def change_password(client, current, new, confirm=None):
+    return client.post(
+        "/settings/password",
+        data={"current_password": current,
+              "new_password": new,
+              "confirm_password": new if confirm is None else confirm},
+        follow_redirects=False)
+
+
+def test_settings_page_requires_login(tmp_path):
+    client = make_client(tmp_path, login=False)
+    resp = client.get("/settings", follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
+    resp = change_password(client, PASSWORD, NEW_PASSWORD)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
+
+
+def test_settings_page_shows_change_form_and_nav_link(tmp_path):
+    client = make_client(tmp_path)
+    page = client.get("/settings")
+    assert page.status_code == 200
+    assert 'action="/settings/password"' in page.text
+    assert "当前密码" in page.text
+    assert "确认新密码" in page.text
+    assert "初始密码" in page.text
+    assert "data-dirty-guard" in page.text
+    home = client.get("/")
+    assert 'href="/settings"' in home.text          # 页头有修改密码入口
+
+
+def test_password_is_hashed_in_database(tmp_path):
+    client = make_client(tmp_path)
+    row = client.app.state.conn.execute(
+        "SELECT * FROM admin_auth WHERE id = 1").fetchone()
+    assert row["password_hash"].startswith("pbkdf2_sha256$")
+    assert row["initial_password_hash"].startswith("pbkdf2_sha256$")
+    assert PASSWORD not in row["password_hash"]
+    assert PASSWORD not in row["initial_password_hash"]
+
+
+def test_change_password_success_and_initial_password_invalid(tmp_path):
+    client = make_client(tmp_path)
+    resp = change_password(client, PASSWORD, NEW_PASSWORD)
+    assert loc(resp).split("?")[0] == "/settings"
+    assert "密码已修改" in loc(resp)
+    # 当前会话通过新 Cookie 保持登录
+    assert client.get("/settings").status_code == 200
+
+    client.get("/logout", follow_redirects=False)
+    old = client.post("/login",
+                      data={"username": USERNAME, "password": PASSWORD},
+                      follow_redirects=False)
+    assert old.status_code == 200
+    assert "账号或密码错误" in old.text
+    new = client.post("/login",
+                      data={"username": USERNAME, "password": NEW_PASSWORD},
+                      follow_redirects=False)
+    assert new.status_code == 303
+    assert "session" in new.cookies
+
+
+def test_changed_password_persists_across_app_restarts(tmp_path):
+    """已部署数据库中的密码不会被代码里的初始密码重置。"""
+    db_path = tmp_path / "persist.db"
+    app1 = create_app(db_path)
+    client1 = TestClient(app1)
+    client1.post("/login", data={"username": USERNAME, "password": PASSWORD},
+                 follow_redirects=False)
+    assert "密码已修改" in loc(change_password(client1, PASSWORD, NEW_PASSWORD))
+    initial_hash = client1.app.state.conn.execute(
+        "SELECT initial_password_hash FROM admin_auth WHERE id = 1"
+    ).fetchone()[0]
+
+    app2 = create_app(db_path)          # 模拟重启/重新部署
+    client2 = TestClient(app2)
+    old = client2.post("/login",
+                       data={"username": USERNAME, "password": PASSWORD},
+                       follow_redirects=False)
+    assert old.status_code == 200
+    new = client2.post("/login",
+                       data={"username": USERNAME, "password": NEW_PASSWORD},
+                       follow_redirects=False)
+    assert new.status_code == 303
+    # 初始密码哈希保持不变
+    assert client2.app.state.conn.execute(
+        "SELECT initial_password_hash FROM admin_auth WHERE id = 1"
+    ).fetchone()[0] == initial_hash
+
+
+def test_cannot_set_password_back_to_initial(tmp_path):
+    client = make_client(tmp_path)
+    assert "密码已修改" in loc(change_password(client, PASSWORD, NEW_PASSWORD))
+    resp = change_password(client, NEW_PASSWORD, PASSWORD)
+    assert "新密码不能与初始密码相同" in loc(resp)
+    # 新密码仍然有效
+    client.get("/logout", follow_redirects=False)
+    resp = client.post("/login",
+                       data={"username": USERNAME, "password": NEW_PASSWORD},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+
+
+def test_change_password_wrong_current(tmp_path):
+    client = make_client(tmp_path)
+    resp = change_password(client, "wrong-current", NEW_PASSWORD)
+    assert "当前密码不正确" in loc(resp)
+    # 密码未被修改
+    client.get("/logout", follow_redirects=False)
+    resp = client.post("/login",
+                       data={"username": USERNAME, "password": PASSWORD},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+
+
+def test_change_password_validation(tmp_path):
+    client = make_client(tmp_path)
+    resp = change_password(client, PASSWORD, NEW_PASSWORD, confirm="Different123")
+    assert "两次输入的新密码不一致" in loc(resp)
+    resp = change_password(client, PASSWORD, "short")
+    assert "新密码至少需要 8 位" in loc(resp)
+    resp = change_password(client, PASSWORD, PASSWORD)
+    assert "新密码不能与当前密码相同" in loc(resp)
+    # 校验失败时原密码仍有效
+    client.get("/logout", follow_redirects=False)
+    resp = client.post("/login",
+                       data={"username": USERNAME, "password": PASSWORD},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+
+
+def test_password_change_invalidates_old_session_cookie(tmp_path):
+    client = make_client(tmp_path)
+    old_cookie = client.cookies.get("session")
+    assert old_cookie
+    assert "密码已修改" in loc(change_password(client, PASSWORD, NEW_PASSWORD))
+    assert client.cookies.get("session") != old_cookie
+    assert client.get("/").status_code == 200
+
+    other = TestClient(client.app)
+    resp = other.get("/", headers={"Cookie": f"session={old_cookie}"},
+                     follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
 
 
 # ---------- 品牌标识 ----------

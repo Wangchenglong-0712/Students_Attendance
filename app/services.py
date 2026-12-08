@@ -1,6 +1,9 @@
-"""业务逻辑：导入、检索、缺勤登记、统计、导出。"""
+"""业务逻辑：导入、检索、缺勤登记、统计、导出、管理员密码。"""
+import hashlib
+import hmac
 import io
 import json
+import os
 import re
 import sqlite3
 from datetime import datetime
@@ -23,6 +26,91 @@ TYPE_LABEL = {"absent": "旷课", "leave": "请假"}
 
 class ImportError_(Exception):
     """信息表导入失败（用户可读的原因）。"""
+
+
+# ---------- 管理员账号 ----------
+
+PASSWORD_ITERATIONS = 200_000
+MIN_PASSWORD_LENGTH = 8
+
+
+def hash_password(password: str) -> str:
+    """PBKDF2-SHA256 加盐哈希，格式：pbkdf2_sha256$迭代次数$盐$摘要。"""
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
+    return (f"pbkdf2_sha256${PASSWORD_ITERATIONS}$"
+            f"{salt.hex()}${digest.hex()}")
+
+
+def verify_password(password: str, stored: str) -> bool:
+    """校验明文密码与存储的哈希是否匹配。"""
+    try:
+        algo, iterations, salt_hex, digest_hex = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex),
+            int(iterations))
+        return hmac.compare_digest(digest.hex(), digest_hex)
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def ensure_admin(conn: sqlite3.Connection, username: str,
+                 initial_password: str) -> None:
+    """首次启动时写入初始账号；已存在则保持不变（部署后初始密码不会被代码覆盖）。"""
+    row = conn.execute("SELECT id FROM admin_auth WHERE id = 1").fetchone()
+    if row is not None:
+        return
+    now = datetime.now().isoformat(timespec="seconds")
+    conn.execute(
+        "INSERT INTO admin_auth"
+        " (id, username, password_hash, initial_password_hash, updated_at)"
+        " VALUES (1, ?, ?, ?, ?)",
+        (username, hash_password(initial_password),
+         hash_password(initial_password), now))
+    conn.commit()
+
+
+def get_admin(conn: sqlite3.Connection):
+    return conn.execute("SELECT * FROM admin_auth WHERE id = 1").fetchone()
+
+
+def verify_admin(conn: sqlite3.Connection, username: str, password: str) -> bool:
+    admin = get_admin(conn)
+    if admin is None:
+        return False
+    return (hmac.compare_digest(username.encode("utf-8"),
+                                admin["username"].encode("utf-8"))
+            and verify_password(password, admin["password_hash"]))
+
+
+def change_admin_password(conn: sqlite3.Connection, current_password: str,
+                          new_password: str, confirm_password: str) -> str:
+    """修改管理员密码，返回新的密码哈希。
+
+    初始密码在部署时写入数据库并永久保留哈希：改密后不能再改回初始密码。
+    """
+    admin = get_admin(conn)
+    if admin is None:
+        raise ValueError("管理员账号未初始化")
+    if not verify_password(current_password, admin["password_hash"]):
+        raise ValueError("当前密码不正确")
+    if new_password != confirm_password:
+        raise ValueError("两次输入的新密码不一致")
+    if len(new_password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"新密码至少需要 {MIN_PASSWORD_LENGTH} 位")
+    if new_password == current_password:
+        raise ValueError("新密码不能与当前密码相同")
+    if verify_password(new_password, admin["initial_password_hash"]):
+        raise ValueError("新密码不能与初始密码相同")
+    new_hash = hash_password(new_password)
+    now = datetime.now().isoformat(timespec="seconds")
+    conn.execute("UPDATE admin_auth SET password_hash = ?, updated_at = ?"
+                 " WHERE id = 1", (new_hash, now))
+    conn.commit()
+    return new_hash
 
 
 # ---------- 导入 ----------

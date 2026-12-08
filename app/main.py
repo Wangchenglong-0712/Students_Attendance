@@ -17,11 +17,14 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 USERNAME = "bfmzdx"
-PASSWORD = "wclshidashuaige"
-# 登录凭据的摘要，作为会话 Cookie 值（不存明文密码）
-SESSION_VALUE = hashlib.sha256(f"{USERNAME}:{PASSWORD}".encode()).hexdigest()
+PASSWORD = "wclshidashuaige"  # 首次部署的初始密码；管理员改密后失效
 # 无需登录即可访问的路径
 PUBLIC_PATHS = {"/login", "/logout"}
+
+
+def _session_value(username: str, password_hash: str) -> str:
+    """会话 Cookie 值：随密码哈希变化，改密后旧会话自动失效。"""
+    return hashlib.sha256(f"{username}:{password_hash}".encode()).hexdigest()
 
 
 def _redirect(path: str, msg: str = "", err: str = "") -> RedirectResponse:
@@ -41,6 +44,7 @@ def create_app(db_path=None) -> FastAPI:
     path = Path(db_path or os.environ.get("ABSENCE_DB") or ROOT / "data" / "absence.db")
     conn = db.connect(path)
     db.init(conn)
+    services.ensure_admin(conn, USERNAME, PASSWORD)
     app.state.conn = conn
     templates = TEMPLATES
 
@@ -51,8 +55,12 @@ def create_app(db_path=None) -> FastAPI:
         return templates.TemplateResponse(request, name, ctx)
 
     def _is_authed(request: Request) -> bool:
-        return hmac.compare_digest(request.cookies.get("session", ""),
-                                   SESSION_VALUE)
+        admin = services.get_admin(app.state.conn)
+        if admin is None:
+            return False
+        return hmac.compare_digest(
+            request.cookies.get("session", ""),
+            _session_value(admin["username"], admin["password_hash"]))
 
     # ---------- 登录保护 ----------
     @app.middleware("http")
@@ -75,10 +83,13 @@ def create_app(db_path=None) -> FastAPI:
         form = await request.form()
         username = form.get("username", "")
         password = form.get("password", "")
-        if hmac.compare_digest(username, USERNAME) and \
-                hmac.compare_digest(password, PASSWORD):
+        if services.verify_admin(app.state.conn, username, password):
+            admin = services.get_admin(app.state.conn)
             resp = RedirectResponse("/", status_code=303)
-            resp.set_cookie("session", SESSION_VALUE, httponly=True, samesite="lax")
+            resp.set_cookie(
+                "session",
+                _session_value(admin["username"], admin["password_hash"]),
+                httponly=True, samesite="lax")
             return resp
         return templates.TemplateResponse(
             request, "login.html", {"err": "账号或密码错误"})
@@ -196,6 +207,33 @@ def create_app(db_path=None) -> FastAPI:
         if not ok:
             return _redirect(f"/student/{student_id}", err="记录不存在")
         return _redirect(f"/student/{student_id}", msg="记录已删除")
+
+    # ---------- 管理员改密 ----------
+    @app.get("/settings")
+    def settings_page(request: Request):
+        admin = services.get_admin(app.state.conn)
+        if admin is None:
+            return _redirect("/", err="管理员账号未初始化")
+        return page(request, "settings.html", {"admin": admin})
+
+    @app.post("/settings/password")
+    async def change_password(request: Request):
+        form = await request.form()
+        try:
+            new_hash = services.change_admin_password(
+                app.state.conn,
+                form.get("current_password", ""),
+                form.get("new_password", ""),
+                form.get("confirm_password", ""))
+        except ValueError as e:
+            return _redirect("/settings", err=str(e))
+        admin = services.get_admin(app.state.conn)
+        resp = _redirect("/settings", msg="密码已修改，初始密码已失效")
+        resp.set_cookie(
+            "session",
+            _session_value(admin["username"], new_hash),
+            httponly=True, samesite="lax")
+        return resp
 
     # ---------- 导出 ----------
     @app.get("/export")

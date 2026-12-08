@@ -35,7 +35,7 @@
   .banner.err { background: #fdecea; border: 1px solid #f0b3ad; color: #b3261e; }
   .card { background: #fff; border: 1px solid #e2e5e9; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
   h2 { margin-top: 0; font-size: 18px; }
-  input[type=text], input[type=number], select { padding: 7px 10px; border: 1px solid #c9ced4; border-radius: 5px; font-size: 14px; }
+  input[type=text], input[type=number], input[type=password], select { padding: 7px 10px; border: 1px solid #c9ced4; border-radius: 5px; font-size: 14px; }
   button { padding: 7px 16px; background: #2c7be5; color: #fff; border: 0; border-radius: 5px; cursor: pointer; font-size: 14px; }
   button:hover { background: #1a68d1; }
   button.plain { background: #6c757d; }
@@ -68,7 +68,7 @@
   <nav>
     <button type="button" class="header-back" onclick="goBack()" title="返回上一页">← 返回</button>
     <a href="/">首页</a><a href="/export">导出报表</a>
-    {% if logged_in %}<a href="/logout" onclick="return confirmLogout(event)">退出登录</a>{% endif %}
+    {% if logged_in %}<a href="/settings">修改密码</a><a href="/logout" onclick="return confirmLogout(event)">退出登录</a>{% endif %}
   </nav>
 </header>
 <main>
