@@ -166,9 +166,13 @@ def validate_input(week, weekday, periods, rtype):
         raise ValueError("非法节次：" + "、".join(bad))
     if rtype not in VALID_TYPES:
         raise ValueError("缺勤类型必须是旷课或请假")
-    if MEETING_PERIOD in periods and rtype == "leave":
-        raise ValueError("晚班会只能登记旷课，不支持请假")
-    return week, weekday, list(dict.fromkeys(periods)), rtype
+    periods = list(dict.fromkeys(periods))
+    if MEETING_PERIOD in periods:
+        if len(periods) > 1:
+            raise ValueError("晚班会不能与其他节次同时登记")
+        if rtype == "leave":
+            raise ValueError("晚班会只能登记旷课，不支持请假")
+    return week, weekday, periods, rtype
 
 
 def add_records(conn: sqlite3.Connection, student_id: str, week, weekday, periods,
@@ -289,16 +293,26 @@ def _export_sort_key(student):
             student["student_id"])
 
 
-def _detail_text(conn: sqlite3.Connection, weeks: list, with_week_prefix: bool) -> dict:
-    """{学号: 缺勤明细文字}。同星期节次用“，”连接，星期之间两个空格分隔；
-    导出多周时每段前加“第N周 ”前缀。"""
+def _detail_and_remark(conn: sqlite3.Connection, weeks: list,
+                       with_week_prefix: bool) -> tuple:
+    """返回 (缺勤明细, 晚班会备注) 两个 {学号: 文字} 字典。
+
+    缺勤明细不含晚班会：同星期节次用“，”连接，星期之间两个空格分隔；
+    导出多周时每段前加“第N周 ”前缀。
+    晚班会只写入备注：全部周次导出时带周次，如“晚班会未到（第5、7周）”；
+    指定周次导出时写作“晚班会未到”。
+    """
     marks = {"leave": "假", "absent": "旷"}
     grouped: dict = {}
+    meeting_weeks: dict = {}
     placeholders = ",".join("?" * len(weeks))
     rows = conn.execute(
         "SELECT student_id, week, weekday, period, type FROM absence_records"
         f" WHERE week IN ({placeholders}) ORDER BY week", list(weeks)).fetchall()
     for r in rows:
+        if r["period"] == MEETING_PERIOD:
+            meeting_weeks.setdefault(r["student_id"], set()).add(r["week"])
+            continue
         grouped.setdefault(r["student_id"], {}).setdefault(r["week"], {}).setdefault(
             r["weekday"], []).append(
             (PERIOD_ORDER.get(r["period"], 99), f"{r['period']}（{marks[r['type']]}）"))
@@ -317,7 +331,16 @@ def _detail_text(conn: sqlite3.Connection, weeks: list, with_week_prefix: bool) 
                 week_text = f"第{w}周 {week_text}"
             week_parts.append(week_text)
         details[sid] = "  ".join(week_parts)
-    return details
+
+    remarks: dict = {}
+    for sid, ws in meeting_weeks.items():
+        ws = sorted(ws)
+        if with_week_prefix:
+            week_label = "、".join(str(w) for w in ws)
+            remarks[sid] = f"晚班会未到（第{week_label}周）"
+        else:
+            remarks[sid] = "晚班会未到"
+    return details, remarks
 
 
 def export_report(conn: sqlite3.Connection, week=None) -> bytes:
@@ -343,7 +366,8 @@ def export_report(conn: sqlite3.Connection, week=None) -> bytes:
     # 只保留有缺勤记录的学生，按 年级 → 专业（计科-软工-网工-智科-中外）→ 班号 排序
     students = sorted((s for s in list_students(conn) if s["student_id"] in stats),
                       key=_export_sort_key)
-    details = _detail_text(conn, weeks, with_week_prefix) if stats else {}
+    details, remarks = (_detail_and_remark(conn, weeks, with_week_prefix)
+                        if stats else ({}, {}))
 
     wb = Workbook()
     ws = wb.active
@@ -357,10 +381,11 @@ def export_report(conn: sqlite3.Connection, week=None) -> bytes:
             cell = stats.get(s["student_id"], {}).get(w, {"leave": 0, "absent": 0})
             absent_total += cell["absent"]
             leave_total += cell["leave"]
-        # 合计为 0 的单元格留空，只显示大于 0 的数字
+        # 合计为 0 的单元格留空，只显示大于 0 的数字；晚班会只写入备注列
         ws.append([i, s["student_id"], s["name"], _class_label(s),
                    absent_total or None, leave_total or None,
-                   details.get(s["student_id"], ""), ""])
+                   details.get(s["student_id"], ""),
+                   remarks.get(s["student_id"], "")])
 
     out = io.BytesIO()
     wb.save(out)

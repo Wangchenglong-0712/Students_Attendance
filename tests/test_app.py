@@ -266,12 +266,25 @@ def test_no_period_rejected(tmp_path):
 # ---------- 晚班会 ----------
 
 def test_meeting_offered_as_period_option(tmp_path):
-    """登记表单提供“晚班会”节次选项。"""
+    """登记表单提供“晚班会”节次选项，并带有置灰互斥的前端钩子。"""
     client = make_client(tmp_path)
     import_roster(client)
     page = client.get("/student/2023010101")
-    assert 'value="晚班会"' in page.text
+    assert 'id="meeting-period"' in page.text
+    assert 'class="normal-period"' in page.text
     assert "晚班会仅支持旷课" in page.text
+    assert "不能与其他节次同时选择" in page.text
+    assert "meeting.disabled" in page.text      # 双向互斥脚本
+
+
+def test_meeting_and_normal_periods_mutually_exclusive(tmp_path):
+    """晚班会与普通节次双向互斥：服务端拒绝同时提交，不产生任何记录。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    resp = add(client, "2023010101", 5, ["1-2", "晚班会"], "absent")
+    assert "晚班会不能与其他节次同时登记" in loc(resp)
+    page = client.get("/student/2023010101")
+    assert "暂无缺勤记录" in page.text
 
 
 def test_meeting_absent_counts_two_periods(tmp_path):
@@ -296,9 +309,9 @@ def test_meeting_leave_rejected(tmp_path):
     import_roster(client)
     resp = add(client, "2023010101", 5, ["晚班会"], "leave")
     assert "晚班会只能登记旷课" in loc(resp)
-    # 与普通节次混合提交同样整单拒绝
+    # 与普通节次混合提交同样整单拒绝（互斥校验先于请假校验）
     resp = add(client, "2023010101", 5, ["1-2", "晚班会"], "leave")
-    assert "晚班会只能登记旷课" in loc(resp)
+    assert "晚班会不能与其他节次同时登记" in loc(resp)
     page = client.get("/student/2023010101")
     assert "暂无缺勤记录" in page.text
 
@@ -323,8 +336,8 @@ def test_meeting_record_cannot_change_to_leave(tmp_path):
     assert "请假 <b class=\"leave\">0 学时</b>" in page2.text
 
 
-def test_export_includes_meeting_detail(tmp_path):
-    """导出报表：晚班会计入旷课合计，明细显示“晚班会（旷）”。"""
+def test_export_meeting_only_in_remark(tmp_path):
+    """导出报表：晚班会计入旷课合计，但明细列不显示，只在备注写“晚班会未到”。"""
     client = make_client(tmp_path)
     import_roster(client)
     add(client, "2023010101", 5, ["1-2"], "absent", weekday="星期一")
@@ -334,9 +347,43 @@ def test_export_includes_meeting_detail(tmp_path):
     wb = load_workbook(io.BytesIO(resp.content))
     rows = list(wb.active.iter_rows(values_only=True))
     row = {r[1]: r for r in rows[1:]}["2023010101"]
-    assert row[4] == 4                          # 旷课合计 4 学时
+    assert row[4] == 4                          # 晚班会仍计入旷课合计
     assert row[5] is None                       # 请假为 0 → 留空
-    assert row[6] == "星期一：1-2（旷）  星期日：晚班会（旷）"
+    assert row[6] == "星期一：1-2（旷）"          # 明细列不含晚班会
+    assert row[7] == "晚班会未到"                 # 晚班会只出现在备注列
+    wb.close()
+
+
+def test_export_meeting_only_student(tmp_path):
+    """只有晚班会缺勤的学生也出现在报表中，明细留空、备注有说明。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    add(client, "2023010102", 5, ["晚班会"], "absent", weekday="星期日")
+    resp = client.get("/export", params={"week": 5})
+    wb = load_workbook(io.BytesIO(resp.content))
+    rows = list(wb.active.iter_rows(values_only=True))
+    row = {r[1]: r for r in rows[1:]}["2023010102"]
+    assert row[4] == 2                          # 晚班会计 2 学时旷课
+    assert row[5] is None
+    assert row[6] in ("", None)                 # 课时明细不含晚班会
+    assert row[7] == "晚班会未到"
+    wb.close()
+
+
+def test_export_meeting_remark_with_weeks(tmp_path):
+    """全学期导出时备注带周次，晚班会不出现在明细列。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    add(client, "2023010101", 5, ["1-2"], "absent", weekday="星期一")
+    add(client, "2023010101", 5, ["晚班会"], "absent", weekday="星期日")
+    add(client, "2023010101", 7, ["晚班会"], "absent", weekday="星期日")
+    resp = client.get("/export")
+    wb = load_workbook(io.BytesIO(resp.content))
+    rows = list(wb.active.iter_rows(values_only=True))
+    row = {r[1]: r for r in rows[1:]}["2023010101"]
+    assert row[4] == 6                          # 2 + 2 + 2
+    assert row[6] == "第5周 星期一：1-2（旷）"    # 晚班会不在明细
+    assert row[7] == "晚班会未到（第5、7周）"
     wb.close()
 
 

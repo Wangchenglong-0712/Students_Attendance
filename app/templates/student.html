@@ -53,13 +53,13 @@
     </div>
     <div>
       {% for p in periods %}
-      <label class="period"><input type="checkbox" name="period" value="{{ p }}"> {{ p }}</label>
+      <label class="period"><input type="checkbox" name="period" value="{{ p }}"{% if p == meeting %} id="meeting-period"{% else %} class="normal-period"{% endif %}> {{ p }}</label>
       {% endfor %}
     </div>
     <div>
       <label class="period"><input type="radio" name="rtype" value="leave" checked> 请假</label>
       <label class="period"><input type="radio" name="rtype" value="absent"> 旷课</label>
-      <span class="muted">晚班会仅支持旷课（按 2 学时计），选中晚班会时类型必须为旷课</span>
+      <span class="muted">晚班会仅支持旷课（按 2 学时计），且不能与其他节次同时选择</span>
     </div>
     <div>
       <label>备注 <input type="text" name="note" placeholder="选填"></label>
@@ -107,4 +107,43 @@
   <p class="muted">暂无缺勤记录。</p>
   {% endif %}
 </div>
+
+<script>
+(function () {
+  var meeting = document.getElementById('meeting-period');
+  if (!meeting) return;
+  var periods = Array.prototype.slice.call(
+    document.querySelectorAll('input.normal-period'));
+
+  function sync() {
+    var meetingChecked = meeting.checked;
+    var anyNormal = periods.some(function (cb) { return cb.checked; });
+
+    // 勾选晚班会 → 其他节次置灰不可选
+    periods.forEach(function (cb) {
+      cb.disabled = meetingChecked;
+      cb.closest('label').classList.toggle('disabled', meetingChecked);
+    });
+    // 已勾选普通节次 → 晚班会置灰不可选
+    meeting.disabled = !meetingChecked && anyNormal;
+    meeting.closest('label').classList.toggle('disabled', meeting.disabled);
+  }
+
+  meeting.addEventListener('change', function () {
+    if (meeting.checked) {
+      periods.forEach(function (cb) { cb.checked = false; });
+    }
+    sync();
+  });
+
+  periods.forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      if (cb.checked && meeting.checked) meeting.checked = false;
+      sync();
+    });
+  });
+
+  sync();
+})();
+</script>
 {% endblock %}
