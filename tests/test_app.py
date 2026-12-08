@@ -108,6 +108,45 @@ def import_roster(client, rows=ROSTER):
     return resp
 
 
+# ---------- 品牌标识 ----------
+
+def test_brand_assets_served(tmp_path):
+    """院徽、校园背景与站点图标可通过 /static 访问。"""
+    client = make_client(tmp_path, login=False)
+    logo = client.get("/static/brand/college_logo.png")
+    assert logo.status_code == 200
+    assert logo.headers["content-type"] == "image/png"
+    assert logo.content[:8] == b"\x89PNG\r\n\x1a\n"
+    campus = client.get("/static/brand/campus.jpg")
+    assert campus.status_code == 200
+    assert "image/jpeg" in campus.headers["content-type"]
+    assert client.get("/static/brand/favicon.png").status_code == 200
+
+
+def test_every_page_shows_college_branding(tmp_path):
+    """首页、候选页、学生详情页与登录页均显示院徽与学院名称。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    pages = [client.get("/"), client.get("/student/2023010101"),
+             client.get("/student/2023010101", params={"week": 5}),
+             client.get("/search", params={"q": "张三"})]
+    for page in pages:
+        assert page.status_code == 200
+        assert "/static/brand/emblem.png" in page.text
+        assert "北方民族大学计算机科学与工程学院" in page.text
+    login = make_client(tmp_path, login=False).get("/login")
+    assert "/static/brand/college_logo.png" in login.text
+    assert "北方民族大学计算机科学与工程学院" in login.text
+
+
+def test_login_page_uses_campus_background(tmp_path):
+    """登录页使用北民大校园图像作为背景，并标注图片来源。"""
+    client = make_client(tmp_path, login=False)
+    page = client.get("/login")
+    assert "url('/static/brand/campus.jpg')" in page.text
+    assert "北方民族大学东门" in page.text
+
+
 # ---------- 导入 ----------
 
 def test_index_empty(tmp_path):

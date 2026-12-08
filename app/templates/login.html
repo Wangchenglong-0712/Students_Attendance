@@ -1,15 +1,109 @@
 {% extends "base.html" %}
-{% block title %}登录 - 学生缺勤登记系统{% endblock %}
+{% block title %}登录 - 北方民族大学计算机科学与工程学院{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block extra_head %}
+<style>
+  body.login-page {
+    background: #0d1b2a url('/static/brand/campus.jpg') center center / cover no-repeat fixed;
+  }
+  body.login-page::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(9,20,35,.45) 0%,
+                rgba(9,20,35,.72) 55%, rgba(9,20,35,.90) 100%);
+    z-index: 0;
+  }
+  body.login-page header,
+  body.login-page .site-footer { display: none; }
+  body.login-page main {
+    position: relative;
+    z-index: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .login-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px 24px;
+  }
+  .login-panel { width: 100%; max-width: 420px; }
+  .login-brand { text-align: center; margin-bottom: 20px; }
+  .login-brand img {
+    height: 96px;
+    width: auto;
+    filter: drop-shadow(0 2px 12px rgba(0,0,0,.55));
+  }
+  .login-card {
+    background: rgba(255,255,255,.98);
+    border-radius: 14px;
+    padding: 28px 30px 26px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .login-card h2 { margin: 0 0 4px; font-size: 22px; color: #1b2a3a; }
+  .login-sub { margin: 0 0 18px; }
+  .login-card label {
+    display: block;
+    margin-bottom: 14px;
+    color: #3a4655;
+    font-size: 14px;
+  }
+  .login-card input[type=text],
+  .login-card input[type=password] {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 6px;
+    padding: 10px 12px;
+  }
+  .login-card button {
+    width: 100%;
+    padding: 10px;
+    font-size: 15px;
+    margin-top: 4px;
+  }
+  .login-footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    color: rgba(255,255,255,.86);
+    font-size: 12px;
+    line-height: 1.9;
+    padding: 0 16px 22px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.65);
+  }
+  .login-footer .credit { color: rgba(255,255,255,.62); }
+</style>
+{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 380px; margin: 40px auto;">
-  <h2>登录</h2>
-  {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
-  <form action="/login" method="post">
-    <p><input type="text" name="username" placeholder="账号" required
-              style="width: 100%; box-sizing: border-box;"></p>
-    <p><input type="password" name="password" placeholder="密码" required
-              style="width: 100%; box-sizing: border-box;"></p>
-    <p><button type="submit" style="width: 100%;">登录</button></p>
-  </form>
+<div class="login-wrap">
+  <div class="login-panel">
+    <div class="login-brand">
+      <img src="/static/brand/college_logo.png" alt="北方民族大学计算机科学与工程学院">
+    </div>
+    <div class="login-card">
+      <h2>学生缺勤登记系统</h2>
+      <p class="muted login-sub">请使用管理员账号登录</p>
+      {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
+      <form action="/login" method="post">
+        <label>账号
+          <input type="text" name="username" placeholder="请输入账号" required>
+        </label>
+        <label>密码
+          <input type="password" name="password" placeholder="请输入密码" required>
+        </label>
+        <button type="submit">登录</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="login-footer">
+  北方民族大学计算机科学与工程学院 · 学生缺勤登记系统<br>
+  <span class="credit">校园图像：北方民族大学东门</span>
 </div>
 {% endblock %}

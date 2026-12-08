@@ -7,11 +7,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import db, services
 
 ROOT = Path(__file__).resolve().parent.parent
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 USERNAME = "bfmzdx"
@@ -35,6 +37,7 @@ def _redirect(path: str, msg: str = "", err: str = "") -> RedirectResponse:
 
 def create_app(db_path=None) -> FastAPI:
     app = FastAPI(title="学生缺勤登记系统")
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     path = Path(db_path or os.environ.get("ABSENCE_DB") or ROOT / "data" / "absence.db")
     conn = db.connect(path)
     db.init(conn)
@@ -55,7 +58,8 @@ def create_app(db_path=None) -> FastAPI:
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         path = request.url.path
-        if path in PUBLIC_PATHS or _is_authed(request):
+        if path in PUBLIC_PATHS or path.startswith("/static/") \
+                or _is_authed(request):
             return await call_next(request)
         return RedirectResponse("/login", status_code=303)
 
