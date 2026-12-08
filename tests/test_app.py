@@ -147,6 +147,41 @@ def test_login_page_uses_campus_background(tmp_path):
     assert "北方民族大学东门" in page.text
 
 
+# ---------- 返回与未保存提醒 ----------
+
+def test_back_button_and_unsaved_guard_on_student_page(tmp_path):
+    """学生详情页有返回按钮，两个编辑表单都纳入未保存提醒。"""
+    client = make_client(tmp_path)
+    import_roster(client)
+    page = client.get("/student/2023010101")
+    assert 'onclick="goBack()"' in page.text
+    assert "返回上一页" in page.text
+    assert ('action="/student/2023010101/update" method="post" data-dirty-guard'
+            in page.text)                       # 个人信息表单
+    assert ('action="/student/2023010101/records" method="post" data-dirty-guard'
+            in page.text)                       # 缺勤登记表单
+    assert "beforeunload" in page.text
+    assert "当前页面有未保存的修改" in page.text
+
+
+def test_home_import_form_is_dirty_guarded(tmp_path):
+    """首页导入表单有改动时同样会提醒未保存。"""
+    client = make_client(tmp_path)
+    page = client.get("/")
+    assert 'onclick="goBack()"' in page.text
+    assert ('action="/import" method="post" enctype="multipart/form-data" data-dirty-guard'
+            in page.text)
+
+
+def test_logout_asks_for_confirmation(tmp_path):
+    """退出登录链接先确认，有未保存修改时提示会丢失。"""
+    client = make_client(tmp_path)
+    page = client.get("/")
+    assert 'onclick="return confirmLogout(event)"' in page.text
+    assert "确定退出登录吗" in page.text
+    assert "未保存的内容将丢失" in page.text
+
+
 # ---------- 导入 ----------
 
 def test_index_empty(tmp_path):

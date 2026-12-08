@@ -19,6 +19,15 @@
   header .brand-system { font-size: 15px; font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
   header nav { margin-left: auto; display: flex; align-items: center; gap: 18px; }
   header nav a { margin: 0; }
+  header .header-back {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,.35);
+    color: #dfe6ee;
+    padding: 6px 12px;
+    font-size: 13px;
+    border-radius: 5px;
+  }
+  header .header-back:hover { background: rgba(255,255,255,.12); color: #fff; }
   main { max-width: 980px; margin: 24px auto; padding: 0 16px; }
   .site-footer { text-align: center; color: #8a94a0; font-size: 12px; padding: 4px 16px 26px; line-height: 1.8; }
   .banner { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
@@ -56,8 +65,11 @@
   </a>
   <span class="brand-divider" aria-hidden="true"></span>
   <strong class="brand-system">学生缺勤登记系统</strong>
-  <nav><a href="/">首页</a><a href="/export">导出报表</a>
-    {% if logged_in %}<a href="/logout">退出登录</a>{% endif %}</nav>
+  <nav>
+    <button type="button" class="header-back" onclick="goBack()" title="返回上一页">← 返回</button>
+    <a href="/">首页</a><a href="/export">导出报表</a>
+    {% if logged_in %}<a href="/logout" onclick="return confirmLogout(event)">退出登录</a>{% endif %}
+  </nav>
 </header>
 <main>
   {% if msg %}<div class="banner ok">{{ msg }}</div>{% endif %}
@@ -67,5 +79,69 @@
 <footer class="site-footer">
   北方民族大学计算机科学与工程学院 · 学生缺勤登记系统
 </footer>
+<script>
+(function () {
+  var allowLeave = false;
+
+  function isDirty() {
+    var forms = document.querySelectorAll('form[data-dirty-guard]');
+    for (var i = 0; i < forms.length; i++) {
+      if (forms[i].dataset.dirty === '1') return true;
+    }
+    return false;
+  }
+
+  // 表单有输入/选择改动时标记为“未保存”，提交时清除对应表单的标记
+  Array.prototype.forEach.call(
+    document.querySelectorAll('form[data-dirty-guard]'),
+    function (form) {
+      function markDirty() { form.dataset.dirty = '1'; }
+      form.addEventListener('input', markDirty);
+      form.addEventListener('change', markDirty);
+      form.addEventListener('submit', function () { form.dataset.dirty = ''; });
+    });
+
+  // 刷新、关闭标签页、浏览器后退、站内链接跳转时由浏览器弹出原生提醒
+  window.addEventListener('beforeunload', function (event) {
+    if (!allowLeave && isDirty()) {
+      event.preventDefault();
+      event.returnValue = '';
+      return '';
+    }
+  });
+
+  // 从往返缓存恢复页面时重新启用未保存提醒
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) allowLeave = false;
+  });
+
+  // 页面“返回”按钮：未保存时先让用户确认是否放弃修改
+  window.goBack = function () {
+    if (isDirty() && !window.confirm(
+        '当前页面有未保存的修改，确定返回上一页吗？\n未保存的内容将丢失。')) {
+      return;
+    }
+    allowLeave = true;
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = '/';
+    }
+  };
+
+  // 退出登录：无论是否有未保存内容都先确认
+  window.confirmLogout = function (event) {
+    var message = isDirty()
+      ? '当前页面有未保存的修改，确定退出登录吗？\n未保存的内容将丢失。'
+      : '确定退出登录吗？';
+    if (!window.confirm(message)) {
+      if (event) event.preventDefault();
+      return false;
+    }
+    allowLeave = true;
+    return true;
+  };
+})();
+</script>
 </body>
 </html>
