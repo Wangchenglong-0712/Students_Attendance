@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS admin_auth (
     initial_password_hash TEXT NOT NULL,
     updated_at            TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 OLD_COLUMNS = ["id", "student_id", "week", "period", "type", "note", "created_at"]

@@ -6,7 +6,7 @@ import json
 import os
 import re
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from openpyxl import Workbook, load_workbook
 
@@ -111,6 +111,66 @@ def change_admin_password(conn: sqlite3.Connection, current_password: str,
                  " WHERE id = 1", (new_hash, now))
     conn.commit()
     return new_hash
+
+
+# ---------- 系统设置与教学周 ----------
+
+SEMESTER_START_KEY = "semester_start"
+
+
+def get_setting(conn: sqlite3.Connection, key: str, default=None):
+    row = conn.execute("SELECT value FROM app_settings WHERE key = ?",
+                       (key,)).fetchone()
+    return row["value"] if row is not None else default
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO app_settings (key, value) VALUES (?, ?)"
+        " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value))
+    conn.commit()
+
+
+def get_semester_start(conn: sqlite3.Connection):
+    """读取学期开始日期；未设置或格式非法时返回 None。"""
+    raw = get_setting(conn, SEMESTER_START_KEY)
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def set_semester_start(conn: sqlite3.Connection, value: str):
+    value = str(value or "").strip()
+    try:
+        start = date.fromisoformat(value)
+    except ValueError:
+        raise ValueError("请选择有效的学期开始日期")
+    set_setting(conn, SEMESTER_START_KEY, start.isoformat())
+    return start
+
+
+def current_week_number(conn: sqlite3.Connection, today=None):
+    """当前教学周：1 起；未开学返回 0；未设置学期开始日期返回 None。"""
+    start = get_semester_start(conn)
+    if start is None:
+        return None
+    today = today or date.today()
+    days = (today - start).days
+    if days < 0:
+        return 0
+    return days // 7 + 1
+
+
+def default_week_number(conn: sqlite3.Connection, today=None):
+    """学生详情页默认周次：上一周；第 1 周或未开学时取第 1 周。"""
+    current = current_week_number(conn, today)
+    if current is None:
+        return None
+    return max(1, current - 1)
 
 
 # ---------- 导入 ----------

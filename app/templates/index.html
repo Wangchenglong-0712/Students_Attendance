@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block page_title %}工作台{% endblock %}
-{% block page_desc %}学生缺勤登记与统计管理{% endblock %}
+{% block page_desc %}学生缺勤登记与统计管理{% if current_week is none %} · 尚未设置学期开始日期{% elif current_week == 0 %} · 未开学{% else %} · 当前教学周：第 {{ current_week }} 周{% endif %}{% endblock %}
 {% block content %}
 <div class="stat-grid">
   <div class="stat">
@@ -12,12 +12,14 @@
     <div><b>{{ export_weeks|length }}</b><small>周</small></div>
   </div>
   <div class="stat">
-    <span>最近登记周次</span>
+    <span>当前教学周</span>
     <div>
-      {% if export_weeks %}
-      <b>第 {{ export_weeks[-1] }} 周</b>
+      {% if current_week is none %}
+      <b>未设置</b><small><a href="/settings#semester">去设置</a></small>
+      {% elif current_week == 0 %}
+      <b>未开学</b>
       {% else %}
-      <b>—</b>
+      <b>第 {{ current_week }} 周</b>
       {% endif %}
     </div>
   </div>

@@ -1,5 +1,6 @@
 """接口测试：导入、检索、登记、统计、导出。数据库位于 pytest 临时目录。"""
 import io
+from datetime import date, timedelta
 from urllib.parse import unquote_plus
 
 from fastapi.testclient import TestClient
@@ -151,7 +152,7 @@ def test_settings_page_shows_change_form_and_nav_link(tmp_path):
     assert "初始密码" in page.text
     assert "data-dirty-guard" in page.text
     home = client.get("/")
-    assert 'href="/settings"' in home.text          # 页头有修改密码入口
+    assert 'href="/settings"' in home.text          # 页头有系统设置入口
 
 
 def test_password_is_hashed_in_database(tmp_path):
@@ -267,6 +268,117 @@ def test_password_change_invalidates_old_session_cookie(tmp_path):
                      follow_redirects=False)
     assert resp.status_code == 303
     assert resp.headers["location"] == "/login"
+
+
+# ---------- 教学周识别 ----------
+
+def set_semester(client, start):
+    return client.post("/settings/semester",
+                       data={"semester_start": str(start)},
+                       follow_redirects=False)
+
+
+def test_semester_setting_saves_and_shows_current_week(tmp_path):
+    client = make_client(tmp_path)
+    today = date.today()
+    start = today - timedelta(days=14)          # 当前为第 3 周
+    resp = set_semester(client, start)
+    assert loc(resp).split("?")[0] == "/settings"
+    assert "学期开始日期已保存" in loc(resp)
+
+    home = client.get("/")
+    assert "当前教学周" in home.text
+    assert "第 3 周" in home.text
+
+    settings = client.get("/settings")
+    assert 'action="/settings/semester"' in settings.text
+    assert "学期开始日期" in settings.text
+    assert "第 3 周" in settings.text
+    assert f'value="{start.isoformat()}"' in settings.text
+
+
+def test_student_defaults_to_previous_week(tmp_path):
+    client = make_client(tmp_path)
+    start = date.today() - timedelta(days=14)   # 当前第 3 周
+    assert "学期开始日期已保存" in loc(set_semester(client, start))
+    import_roster(client)
+
+    page = client.get("/student/2023010101")    # 不带 week 参数
+    assert "第 3 周" in page.text                 # 当前教学周
+    assert "第 2 周" in page.text                 # 默认上周
+    assert 'name="week" min="1" value="2"' in page.text
+    assert "（上周）" in page.text
+
+
+def test_student_week_query_overrides_default(tmp_path):
+    client = make_client(tmp_path)
+    set_semester(client, date.today() - timedelta(days=14))
+    import_roster(client)
+
+    page = client.get("/student/2023010101", params={"week": 7})
+    assert "第 7 周合计" in page.text
+    assert 'name="week" min="1" value="7"' in page.text
+    assert 'value="7" selected' in page.text
+
+
+def test_no_semester_start_prompts_and_falls_back(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+
+    page = client.get("/student/2023010101")
+    assert "尚未设置学期开始日期" in page.text
+    assert 'href="/settings#semester"' in page.text
+    assert 'name="week" min="1" value="1"' in page.text
+
+    home = client.get("/")
+    assert "未设置" in home.text
+    assert 'href="/settings#semester"' in home.text
+
+
+def test_semester_start_invalid(tmp_path):
+    client = make_client(tmp_path)
+    resp = set_semester(client, "not-a-date")
+    assert "请选择有效的学期开始日期" in loc(resp)
+
+
+def test_week_calculation_with_fixed_dates(tmp_path):
+    from app import services
+
+    client = make_client(tmp_path)
+    conn = client.app.state.conn
+    services.set_setting(conn, "semester_start", "2026-09-07")
+
+    assert services.current_week_number(conn, date(2026, 9, 7)) == 1
+    assert services.current_week_number(conn, date(2026, 9, 13)) == 1
+    assert services.current_week_number(conn, date(2026, 9, 14)) == 2
+    assert services.current_week_number(conn, date(2026, 9, 1)) == 0
+    assert services.default_week_number(conn, date(2026, 9, 14)) == 1
+    assert services.default_week_number(conn, date(2026, 9, 21)) == 2
+
+
+def test_record_actions_preserve_selected_week(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+
+    resp = add(client, "2023010101", 7, ["1-2"], "absent")
+    assert "week=7" in loc(resp)
+
+    page = client.get("/student/2023010101", params={"week": 7})
+    import re
+    m = re.search(r"/records/(\d+)/type", page.text)
+    assert m
+    rid = m.group(1)
+
+    resp = client.post(f"/records/{rid}/type",
+                       data={"student_id": "2023010101", "rtype": "leave",
+                             "week": 7},
+                       follow_redirects=False)
+    assert "week=7" in loc(resp)
+
+    resp = client.post(f"/records/{rid}/delete",
+                       data={"student_id": "2023010101", "week": 7},
+                       follow_redirects=False)
+    assert "week=7" in loc(resp)
 
 
 # ---------- 品牌标识 ----------

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block breadcrumb %}<a href="/">首页</a><span class="sep">/</span><span>修改密码</span>{% endblock %}
-{% block page_title %}修改密码{% endblock %}
-{% block page_desc %}维护管理员账号登录密码{% endblock %}
+{% block breadcrumb %}<a href="/">首页</a><span class="sep">/</span><span>系统设置</span>{% endblock %}
+{% block page_title %}系统设置{% endblock %}
+{% block page_desc %}学期周次与管理员账号设置{% endblock %}
 {% block content %}
 <div class="settings-grid">
   <div class="card">
@@ -53,6 +53,37 @@
         <li>其他设备上的登录状态也会失效，需要重新登录。</li>
       </ul>
     </div>
+  </div>
+</div>
+
+<div class="card" id="semester">
+  <div class="card-head">
+    <h2>学期设置</h2>
+    <span class="badge">教学周</span>
+  </div>
+  <div class="card-body">
+    <p class="muted">
+      当前教学周：
+      {% if current_week is none %}
+      未设置（保存学期开始日期后自动计算）
+      {% elif current_week == 0 %}
+      未开学
+      {% else %}
+      第 {{ current_week }} 周
+      {% endif %}
+    </p>
+    <form action="/settings/semester" method="post" data-dirty-guard>
+      <div class="form-row">
+        <div class="form-item">
+          <label>学期开始日期（第 1 周周一）</label>
+          <input type="date" name="semester_start" value="{{ semester_start or '' }}" required>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit">保存学期设置</button>
+        <span class="form-hint">系统按“今天”与开始日期的天数差计算当前教学周；学生详情页默认打开上一周。</span>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

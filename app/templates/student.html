@@ -1,7 +1,17 @@
 {% extends "base.html" %}
 {% block breadcrumb %}<a href="/">首页</a><span class="sep">/</span><span>学生详情</span>{% endblock %}
 {% block page_title %}学生详情{% endblock %}
-{% block page_desc %}查看学生信息、登记缺勤与维护记录{% endblock %}
+{% block page_desc %}
+{% if current_week is none %}
+尚未设置学期开始日期，无法自动识别教学周，请先到 <a href="/settings#semester">系统设置</a> 配置。
+{% elif current_week == 0 %}
+尚未开学，暂按第 1 周显示。
+{% elif current_week == 1 %}
+当前教学周：第 1 周（暂无上一周，默认第 1 周）。
+{% else %}
+当前教学周：第 {{ current_week }} 周 · 默认显示上周（第 {{ default_week }} 周）。
+{% endif %}
+{% endblock %}
 {% block content %}
 <div class="card">
   <div class="card-body student-summary">
@@ -20,7 +30,7 @@
       <form class="week-picker" action="/student/{{ student['student_id'] }}" method="get">
         <select name="week" onchange="this.form.submit()">
           {% for w in weeks %}
-          <option value="{{ w }}" {% if w == week %}selected{% endif %}>第 {{ w }} 周</option>
+          <option value="{{ w }}" {% if w == week %}selected{% endif %}>第 {{ w }} 周{% if w == default_week and current_week and current_week > 1 %}（上周）{% endif %}</option>
           {% endfor %}
         </select>
       </form>
@@ -37,6 +47,7 @@
       </div>
       <div class="card-body">
         <form action="/student/{{ student['student_id'] }}/update" method="post" data-dirty-guard>
+          <input type="hidden" name="week" value="{{ week }}">
           <div class="form-row">
             <div class="form-item">
               <label>姓名</label>
@@ -164,6 +175,7 @@
                   {% if r['period'] != meeting %}
                   <form action="/records/{{ r['id'] }}/type" method="post">
                     <input type="hidden" name="student_id" value="{{ student['student_id'] }}">
+                    <input type="hidden" name="week" value="{{ r['week'] }}">
                     <input type="hidden" name="rtype" value="{{ 'absent' if r['type'] == 'leave' else 'leave' }}">
                     <button class="plain" type="submit">改为{{ '旷课' if r['type'] == 'leave' else '请假' }}</button>
                   </form>
@@ -173,6 +185,7 @@
                   <form action="/records/{{ r['id'] }}/delete" method="post"
                         onsubmit="return confirm('确定删除该记录？');">
                     <input type="hidden" name="student_id" value="{{ student['student_id'] }}">
+                    <input type="hidden" name="week" value="{{ r['week'] }}">
                     <button class="danger" type="submit">删除</button>
                   </form>
                 </td>
