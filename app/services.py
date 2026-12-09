@@ -64,12 +64,12 @@ def ensure_admin(conn: sqlite3.Connection, username: str,
     if row is not None:
         return
     now = datetime.now().isoformat(timespec="seconds")
+    password_hash = hash_password(initial_password)
     conn.execute(
         "INSERT INTO admin_auth"
         " (id, username, password_hash, initial_password_hash, updated_at)"
         " VALUES (1, ?, ?, ?, ?)",
-        (username, hash_password(initial_password),
-         hash_password(initial_password), now))
+        (username, password_hash, password_hash, now))
     conn.commit()
 
 
