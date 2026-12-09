@@ -10,100 +10,194 @@
     content: "";
     position: fixed;
     inset: 0;
-    background: linear-gradient(180deg, rgba(9,20,35,.45) 0%,
+    background: linear-gradient(180deg, rgba(9,20,35,.52) 0%,
                 rgba(9,20,35,.72) 55%, rgba(9,20,35,.90) 100%);
     z-index: 0;
   }
-  body.login-page header,
+  body.login-page .topbar,
+  body.login-page .sidebar,
+  body.login-page .breadcrumb,
+  body.login-page .page-head,
   body.login-page .site-footer { display: none; }
-  body.login-page main {
+  body.login-page .layout { display: block; min-height: 100vh; }
+  body.login-page .workspace { display: block; min-height: 100vh; }
+  body.login-page .main {
+    max-width: none;
+    flex: none;
+    padding: 0;
+  }
+  .login-shell {
     position: relative;
     z-index: 1;
-    max-width: none;
-    margin: 0;
-    padding: 0;
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  .login-wrap {
-    flex: 1;
-    display: flex;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 48px 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
     align-items: center;
-    justify-content: center;
-    padding: 48px 16px 24px;
+    gap: 60px;
   }
-  .login-panel { width: 100%; max-width: 420px; }
-  .login-brand { text-align: center; margin-bottom: 20px; }
-  .login-brand img {
-    height: 96px;
+  .login-intro { color: #fff; }
+  .login-intro img {
+    height: 90px;
     width: auto;
     filter: drop-shadow(0 2px 12px rgba(0,0,0,.55));
   }
-  .login-card {
-    background: rgba(255,255,255,.98);
-    border-radius: 14px;
-    padding: 28px 30px 26px;
-    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  .login-intro h1 {
+    margin: 26px 0 10px;
+    font-size: 34px;
+    letter-spacing: 2px;
+    font-weight: 600;
+    text-shadow: 0 2px 10px rgba(0,0,0,.35);
   }
-  .login-card h2 { margin: 0 0 4px; font-size: 22px; color: #1b2a3a; }
-  .login-sub { margin: 0 0 18px; }
-  .login-card label {
-    display: block;
-    margin-bottom: 14px;
-    color: #3a4655;
-    font-size: 14px;
-  }
-  .login-card input[type=text],
-  .login-card input[type=password] {
-    width: 100%;
-    box-sizing: border-box;
-    margin-top: 6px;
-    padding: 10px 12px;
-  }
-  .login-card button {
-    width: 100%;
-    padding: 10px;
+  .login-intro p {
+    margin: 0;
+    color: #d8e4f2;
     font-size: 15px;
-    margin-top: 4px;
+    line-height: 1.9;
+    text-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .login-features {
+    list-style: none;
+    padding: 0;
+    margin: 26px 0 0;
+    display: grid;
+    gap: 10px;
+  }
+  .login-features li {
+    position: relative;
+    padding-left: 18px;
+    color: #e8f0fa;
+    font-size: 14px;
+    text-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .login-features li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+  }
+  .login-credit {
+    margin-top: 30px !important;
+    color: rgba(255,255,255,.62) !important;
+    font-size: 12px !important;
+  }
+  .login-card {
+    background: #fff;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.42);
+  }
+  .login-card-head {
+    background: linear-gradient(90deg, #173a63, #1f5a9a);
+    color: #fff;
+    padding: 14px 22px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .login-card-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .login-card-head span { font-size: 11px; color: #b9cde6; letter-spacing: 1px; }
+  .login-card-body { padding: 24px 26px 22px; }
+  .login-field { margin-bottom: 16px; }
+  .login-field label {
+    display: block;
+    margin-bottom: 6px;
+    color: #44566c;
+    font-size: 13px;
+  }
+  .login-field input {
+    width: 100%;
+    height: 38px;
+  }
+  .login-card-body button {
+    width: 100%;
+    height: 38px;
+    font-size: 15px;
+    margin-top: 2px;
+  }
+  .login-card-foot {
+    padding: 12px 22px;
+    background: #f7f9fc;
+    border-top: 1px solid #e6edf5;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
   }
   .login-footer {
     position: relative;
     z-index: 1;
     text-align: center;
-    color: rgba(255,255,255,.86);
+    color: rgba(255,255,255,.82);
     font-size: 12px;
     line-height: 1.9;
-    padding: 0 16px 22px;
+    padding: 0 20px 20px;
     text-shadow: 0 1px 3px rgba(0,0,0,.65);
   }
-  .login-footer .credit { color: rgba(255,255,255,.62); }
+  .login-footer .credit { color: rgba(255,255,255,.60); }
+  @media (max-width: 900px) {
+    .login-shell {
+      grid-template-columns: 1fr;
+      gap: 28px;
+      padding: 28px 18px;
+    }
+    .login-intro { text-align: center; }
+    .login-intro img { height: 72px; }
+    .login-intro h1 { font-size: 26px; margin-top: 18px; }
+    .login-intro p { font-size: 13px; }
+    .login-features { display: none; }
+    .login-credit { margin-top: 16px !important; }
+  }
 </style>
 {% endblock %}
+{% block banners %}{% endblock %}
+{% block breadcrumb %}{% endblock %}
+{% block page_title %}{% endblock %}
+{% block page_desc %}{% endblock %}
 {% block content %}
-<div class="login-wrap">
-  <div class="login-panel">
-    <div class="login-brand">
-      <img src="/static/brand/college_logo.png" alt="北方民族大学计算机科学与工程学院">
+<div class="login-shell">
+  <section class="login-intro">
+    <img src="/static/brand/college_logo.png" alt="北方民族大学计算机科学与工程学院">
+    <h1>学生缺勤登记系统</h1>
+    <p>北方民族大学计算机科学与工程学院<br>学生缺勤登记与统计管理平台</p>
+    <ul class="login-features">
+      <li>学生信息导入与姓名 / 学号双向检索</li>
+      <li>按周登记缺勤，自动统计请假与旷课学时</li>
+      <li>按全部周次或指定周次导出统计报表</li>
+    </ul>
+    <p class="login-credit">校园图像：北方民族大学东门</p>
+  </section>
+
+  <section class="login-card">
+    <div class="login-card-head">
+      <h2>用户登录</h2>
+      <span>管理员入口</span>
     </div>
-    <div class="login-card">
-      <h2>学生缺勤登记系统</h2>
-      <p class="muted login-sub">请使用管理员账号登录</p>
+    <div class="login-card-body">
       {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
       <form action="/login" method="post">
-        <label>账号
+        <div class="login-field">
+          <label>账号</label>
           <input type="text" name="username" placeholder="请输入账号" required>
-        </label>
-        <label>密码
+        </div>
+        <div class="login-field">
+          <label>密码</label>
           <input type="password" name="password" placeholder="请输入密码" required>
-        </label>
-        <button type="submit">登录</button>
+        </div>
+        <button type="submit">登 录</button>
       </form>
     </div>
-  </div>
+    <div class="login-card-foot">
+      首次登录请使用初始密码，登录后可在「修改密码」中更改。
+    </div>
+  </section>
 </div>
 <div class="login-footer">
-  北方民族大学计算机科学与工程学院 · 学生缺勤登记系统<br>
-  <span class="credit">校园图像：北方民族大学东门</span>
+  北方民族大学计算机科学与工程学院 · 学生缺勤登记系统
 </div>
 {% endblock %}

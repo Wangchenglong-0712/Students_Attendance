@@ -1,54 +1,121 @@
 {% extends "base.html" %}
+{% block page_title %}工作台{% endblock %}
+{% block page_desc %}学生缺勤登记与统计管理{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>搜索学生</h2>
-  <form action="/search" method="get">
-    <input type="text" name="q" placeholder="输入姓名或学号" required>
-    <button type="submit">搜索</button>
-    <span class="muted">输入姓名匹配学号，输入学号匹配姓名；重名会列出候选</span>
-  </form>
+<div class="stat-grid">
+  <div class="stat">
+    <span>在册学生</span>
+    <div><b>{{ count }}</b><small>人</small></div>
+  </div>
+  <div class="stat">
+    <span>缺勤登记周次</span>
+    <div><b>{{ export_weeks|length }}</b><small>周</small></div>
+  </div>
+  <div class="stat">
+    <span>最近登记周次</span>
+    <div>
+      {% if export_weeks %}
+      <b>第 {{ export_weeks[-1] }} 周</b>
+      {% else %}
+      <b>—</b>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
-<div class="card">
-  <h2>导入信息表（xlsx）</h2>
-  <form action="/import" method="post" enctype="multipart/form-data" data-dirty-guard>
-    <input type="file" name="file" accept=".xlsx" required>
-    <button type="submit">导入</button>
-    <div class="muted">必需表头：姓名、学号、专业、班级、年级；每次导入整体覆盖当前名单（同名学号学生的缺勤记录保留）</div>
-  </form>
+<div class="card" id="search">
+  <div class="card-head">
+    <h2>学生查询</h2>
+    <span class="badge">姓名 / 学号</span>
+  </div>
+  <div class="card-body">
+    <form class="search-form" action="/search" method="get">
+      <input type="text" name="q" placeholder="请输入学生姓名或学号" required>
+      <button type="submit">查 询</button>
+      <span class="form-hint">输入姓名匹配学号，输入学号匹配姓名；重名会列出候选</span>
+    </form>
+  </div>
 </div>
 
-<div class="card">
-  <h2>导出缺勤报表</h2>
-  <form action="/export" method="get">
-    <select name="week">
-      <option value="">全部周次</option>
-      {% for w in export_weeks %}
-      <option value="{{ w }}">第 {{ w }} 周</option>
-      {% endfor %}
-    </select>
-    <button type="submit">导出 xlsx</button>
-    <div class="muted">仅导出有缺勤记录的学生；选择具体周次则只含该周的请假/旷课学时与合计</div>
-  </form>
+<div class="grid-2">
+  <div class="card" id="import">
+    <div class="card-head">
+      <h2>导入信息表</h2>
+      <span class="badge">xlsx</span>
+    </div>
+    <div class="card-body">
+      <form action="/import" method="post" enctype="multipart/form-data" data-dirty-guard>
+        <div class="form-row">
+          <div class="form-item">
+            <label>选择信息表文件</label>
+            <input type="file" name="file" accept=".xlsx" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit">导 入</button>
+          <span class="form-hint">每次导入整体覆盖当前名单，已登记的缺勤记录保留</span>
+        </div>
+        <p class="form-hint">必需表头：姓名、学号、专业、班级、年级。</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" id="export">
+    <div class="card-head">
+      <h2>导出缺勤报表</h2>
+      <span class="badge">xlsx</span>
+    </div>
+    <div class="card-body">
+      <form action="/export" method="get">
+        <div class="form-row">
+          <div class="form-item">
+            <label>统计范围</label>
+            <select name="week">
+              <option value="">全部周次</option>
+              {% for w in export_weeks %}
+              <option value="{{ w }}">第 {{ w }} 周</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit">导出报表</button>
+          <span class="form-hint">仅导出有缺勤记录的学生；选择具体周次则只统计该周</span>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
-<div class="card">
-  <h2>当前名单（{{ count }} 人）</h2>
-  {% if students %}
-  <table>
-    <tr><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>年级</th></tr>
-    {% for s in students %}
-    <tr>
-      <td><a href="/student/{{ s['student_id'] }}">{{ s['student_id'] }}</a></td>
-      <td><a href="/student/{{ s['student_id'] }}">{{ s['name'] }}</a></td>
-      <td>{{ s['major'] }}</td>
-      <td>{{ s['class_name'] }}</td>
-      <td>{{ s['grade'] }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}
-  <p class="muted">尚未导入信息表。</p>
-  {% endif %}
+<div class="card" id="roster">
+  <div class="card-head">
+    <h2>当前名单</h2>
+    <span class="badge">{{ count }} 人</span>
+  </div>
+  <div class="card-body">
+    {% if students %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>年级</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr>
+            <td><a href="/student/{{ s['student_id'] }}">{{ s['student_id'] }}</a></td>
+            <td><a href="/student/{{ s['student_id'] }}">{{ s['name'] }}</a></td>
+            <td>{{ s['major'] }}</td>
+            <td>{{ s['class_name'] }}</td>
+            <td>{{ s['grade'] }}</td>
+            <td><a href="/student/{{ s['student_id'] }}">查看</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">尚未导入信息表。</p>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

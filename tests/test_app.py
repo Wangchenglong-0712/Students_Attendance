@@ -343,6 +343,36 @@ def test_logout_asks_for_confirmation(tmp_path):
     assert "未保存的内容将丢失" in page.text
 
 
+# ---------- 教务系统式界面 ----------
+
+def test_academic_system_layout(tmp_path):
+    """登录后页面采用顶栏 + 左侧菜单 + 面包屑 + 工作台统计卡布局。"""
+    client = make_client(tmp_path)
+    home = client.get("/")
+    assert 'class="sidebar"' in home.text
+    assert "教务管理" in home.text
+    assert "当前位置：" in home.text
+    assert 'class="stat-grid"' in home.text
+    assert "工作台" in home.text
+
+    import_roster(client)
+    student = client.get("/student/2023010101")
+    assert "当前位置：" in student.text
+    assert "学生详情" in student.text
+    assert "登记规则" in student.text
+    assert 'class="stack"' in student.text
+
+
+def test_login_portal_layout(tmp_path):
+    """登录页为学院门户式左右分栏：左侧系统介绍，右侧登录卡片。"""
+    client = make_client(tmp_path, login=False)
+    page = client.get("/login")
+    assert 'class="login-shell"' in page.text
+    assert 'class="login-intro"' in page.text
+    assert "用户登录" in page.text
+    assert "管理员入口" in page.text
+
+
 # ---------- 导入 ----------
 
 def test_index_empty(tmp_path):

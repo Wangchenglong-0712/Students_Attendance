@@ -1,18 +1,33 @@
 {% extends "base.html" %}
+{% block breadcrumb %}<a href="/">首页</a><span class="sep">/</span><span>学生查询</span>{% endblock %}
+{% block page_title %}选择学生{% endblock %}
+{% block page_desc %}查询结果存在多个匹配，请选择目标学生{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>找到 {{ results|length }} 名匹配“{{ query }}”的学生，请选择</h2>
-  <table>
-    <tr><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>年级</th></tr>
-    {% for s in results %}
-    <tr>
-      <td><a href="/student/{{ s['student_id'] }}">{{ s['student_id'] }}</a></td>
-      <td><a href="/student/{{ s['student_id'] }}">{{ s['name'] }}</a></td>
-      <td>{{ s['major'] }}</td>
-      <td>{{ s['class_name'] }}</td>
-      <td>{{ s['grade'] }}</td>
-    </tr>
-    {% endfor %}
-  </table>
+  <div class="card-head">
+    <h2>找到 {{ results|length }} 名匹配“{{ query }}”的学生，请选择</h2>
+    <span class="badge">{{ results|length }} 人</span>
+  </div>
+  <div class="card-body">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>年级</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {% for s in results %}
+          <tr>
+            <td><a href="/student/{{ s['student_id'] }}">{{ s['student_id'] }}</a></td>
+            <td><a href="/student/{{ s['student_id'] }}">{{ s['name'] }}</a></td>
+            <td>{{ s['major'] }}</td>
+            <td>{{ s['class_name'] }}</td>
+            <td>{{ s['grade'] }}</td>
+            <td><a href="/student/{{ s['student_id'] }}">进入详情</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 {% endblock %}

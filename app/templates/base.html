@@ -5,57 +5,318 @@
 <title>{% block title %}学生缺勤登记系统{% endblock %}</title>
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <style>
-  body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #f5f6f8; color: #222; }
-  header { background: #2c3e50; color: #fff; padding: 10px 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  header a { color: #dfe6ee; text-decoration: none; }
-  header a:hover { color: #fff; text-decoration: underline; }
-  header .brand { display: flex; align-items: center; flex-shrink: 0; gap: 10px; }
-  header .brand:hover { text-decoration: none; }
-  header .brand-emblem { height: 44px; width: 44px; display: block; }
-  header .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
-  header .brand-university { font-size: 12px; letter-spacing: 2px; color: #cfd9e4; }
-  header .brand-college { font-size: 15px; font-weight: 600; letter-spacing: .5px; }
-  header .brand-divider { width: 1px; height: 32px; background: rgba(255,255,255,.28); }
-  header .brand-system { font-size: 15px; font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
-  header nav { margin-left: auto; display: flex; align-items: center; gap: 18px; }
-  header nav a { margin: 0; }
-  header .header-back {
+  :root {
+    --primary: #1d4f8f;
+    --primary-dark: #143d6d;
+    --primary-light: #eaf1fa;
+    --sidebar: #173a63;
+    --sidebar-hover: #1b4575;
+    --accent: #e0a526;
+    --bg: #eef2f7;
+    --panel-border: #dbe4ee;
+    --text: #22303f;
+    --muted: #6b7a8c;
+    --danger: #c0392b;
+    --leave: #d97706;
+    --success: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .container { width: 100%; max-width: 1280px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+
+  /* 顶栏 */
+  .topbar {
+    height: 64px;
+    background: linear-gradient(90deg, #123a6b 0%, #1f5a9a 100%);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 22px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 10px rgba(10,30,60,.18);
+  }
+  .topbar a { color: #dce8f6; }
+  .topbar a:hover { color: #fff; text-decoration: none; }
+  .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .brand-emblem { width: 42px; height: 42px; display: block; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-university { font-size: 11px; letter-spacing: 2px; color: #b9cde6; }
+  .brand-college { font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+  .brand-divider { width: 1px; height: 30px; background: rgba(255,255,255,.25); }
+  .system-name { display: flex; flex-direction: column; line-height: 1.25; }
+  .system-name strong { font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .system-name span { font-size: 10px; color: #b9cde6; letter-spacing: 1px; white-space: nowrap; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 13px; }
+  .header-back {
     background: transparent;
     border: 1px solid rgba(255,255,255,.35);
-    color: #dfe6ee;
+    color: #dce8f6;
     padding: 6px 12px;
     font-size: 13px;
-    border-radius: 5px;
+    border-radius: 3px;
+    height: auto;
   }
-  header .header-back:hover { background: rgba(255,255,255,.12); color: #fff; }
-  main { max-width: 980px; margin: 24px auto; padding: 0 16px; }
-  .site-footer { text-align: center; color: #8a94a0; font-size: 12px; padding: 4px 16px 26px; line-height: 1.8; }
-  .banner { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
-  .banner.ok { background: #e6f7e6; border: 1px solid #9cd69c; color: #1e7a1e; }
-  .banner.err { background: #fdecea; border: 1px solid #f0b3ad; color: #b3261e; }
-  .card { background: #fff; border: 1px solid #e2e5e9; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
-  h2 { margin-top: 0; font-size: 18px; }
-  input[type=text], input[type=number], input[type=password], select { padding: 7px 10px; border: 1px solid #c9ced4; border-radius: 5px; font-size: 14px; }
-  button { padding: 7px 16px; background: #2c7be5; color: #fff; border: 0; border-radius: 5px; cursor: pointer; font-size: 14px; }
-  button:hover { background: #1a68d1; }
-  button.plain { background: #6c757d; }
-  button.danger { background: #d9534f; }
+  .header-back:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .user-chip {
+    padding: 4px 10px;
+    border: 1px solid rgba(255,255,255,.22);
+    background: rgba(255,255,255,.10);
+    border-radius: 2px;
+    color: #e8f0fa;
+  }
+
+  /* 侧边菜单 + 工作区 */
+  .layout { display: flex; min-height: calc(100vh - 64px); }
+  .sidebar {
+    width: 220px;
+    background: var(--sidebar);
+    color: #c9d8ea;
+    flex-shrink: 0;
+    position: sticky;
+    top: 64px;
+    height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+  .menu-title { padding: 20px 22px 8px; font-size: 12px; letter-spacing: 2px; color: #8fa9c7; }
+  .side-nav { display: flex; flex-direction: column; }
+  .side-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 22px;
+    color: #c9d8ea;
+    border-left: 3px solid transparent;
+    font-size: 14px;
+  }
+  .side-nav a:hover { background: var(--sidebar-hover); color: #fff; text-decoration: none; }
+  .side-nav a.active { background: var(--primary); color: #fff; border-left-color: var(--accent); }
+  .side-nav svg { width: 16px; height: 16px; fill: currentColor; opacity: .9; flex-shrink: 0; }
+  .sidebar-foot {
+    margin: 24px 22px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,.12);
+    font-size: 11px;
+    color: #8fa9c7;
+    line-height: 1.8;
+  }
+
+  .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .breadcrumb { background: #f7f9fc; border-bottom: 1px solid var(--panel-border); font-size: 13px; color: var(--muted); }
+  .breadcrumb .container { padding-top: 10px; padding-bottom: 10px; }
+  .breadcrumb .sep { margin: 0 8px; color: #a9b6c6; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 20px; }
+  .page-head h1 { margin: 0; font-size: 22px; color: #173a63; font-weight: 600; }
+  .page-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .main { flex: 1; padding-top: 18px; padding-bottom: 24px; }
+  .site-footer { color: #8a94a0; font-size: 12px; padding-top: 4px; padding-bottom: 26px; line-height: 1.8; text-align: center; }
+
+  /* 面板 */
+  .card {
+    background: #fff;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(16,42,74,.04);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    background: #f7f9fc;
+    border-bottom: 1px solid #e6edf5;
+    border-left: 3px solid var(--primary);
+  }
+  .card-head h2 { margin: 0; font-size: 15px; color: #173a63; font-weight: 600; }
+  .card-body { padding: 16px; }
+  .badge, .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    background: var(--primary-light);
+    color: var(--primary);
+    border: 1px solid #cfe0f3;
+    border-radius: 2px;
+    font-size: 12px;
+    font-weight: normal;
+    white-space: nowrap;
+  }
+
+  /* 统计卡 */
+  .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .stat {
+    background: #fff;
+    border: 1px solid var(--panel-border);
+    border-left: 3px solid var(--primary);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 1px 2px rgba(16,42,74,.04);
+  }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .stat b { font-size: 24px; color: #173a63; font-weight: 600; line-height: 1.2; }
+  .stat small { font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; align-items: start; }
+  .grid-2 > .card { margin-bottom: 0; }
+  .stack > .card:last-child { margin-bottom: 0; }
+
+  /* 表单 */
+  input[type=text], input[type=number], input[type=password], select {
+    height: 34px;
+    padding: 6px 10px;
+    border: 1px solid #c8d4e2;
+    border-radius: 3px;
+    font-size: 14px;
+    color: var(--text);
+    background: #fff;
+  }
+  input[type=text]:focus, input[type=number]:focus,
+  input[type=password]:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(29,79,143,.12);
+  }
+  button {
+    height: 34px;
+    padding: 0 18px;
+    background: var(--primary);
+    color: #fff;
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  button:hover { background: #174a85; }
+  button.plain { background: #6b7a8c; }
+  button.plain:hover { background: #586777; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { background: #a93226; }
+  .form-row { display: flex; flex-wrap: wrap; gap: 14px 18px; margin-bottom: 14px; }
+  .form-item { display: flex; flex-direction: column; gap: 6px; min-width: 160px; flex: 1; }
+  .form-item label, .form-label { font-size: 13px; color: #44566c; }
+  .form-item input[type=text],
+  .form-item input[type=number],
+  .form-item input[type=password],
+  .form-item select { width: 100%; }
+  .form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+  .form-hint { color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .search-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .search-form input[type=text] { flex: 1; min-width: 240px; height: 38px; }
+  .search-form button { height: 38px; padding: 0 24px; }
+
+  /* 表格 */
+  .table-wrap { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { border: 1px solid #e2e5e9; padding: 7px 10px; text-align: left; }
-  th { background: #f0f2f5; }
-  .muted { color: #777; font-size: 13px; }
-  label.period { display: inline-block; margin: 4px 10px 4px 0; }
-  label.period.disabled { color: #aaa; cursor: not-allowed; }
-  .totals { font-size: 16px; }
-  .totals b.leave { color: #e67e22; }
-  .totals b.absent { color: #c0392b; }
-  .actions { display: inline-flex; gap: 6px; align-items: center; }
-  .actions form { display: inline; }
+  th, td { border: 1px solid #e1e8f0; padding: 8px 10px; text-align: left; vertical-align: middle; }
+  th { background: #f2f6fb; color: #33475b; font-weight: 600; white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #fbfdff; }
+  tbody tr:hover { background: #f4f9ff; }
+
+  .muted { color: var(--muted); font-size: 13px; }
+  .totals { font-size: 14px; }
+  .totals b.leave { color: var(--leave); }
+  .totals b.absent { color: var(--danger); }
+
+  /* 节次与记录操作 */
+  .period-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  label.period {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid #dbe4ee;
+    border-radius: 3px;
+    background: #fbfdff;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  label.period:hover { border-color: #b9cde6; background: #f4f9ff; }
+  label.period.disabled { color: #aab6c4; cursor: not-allowed; background: #f3f5f8; }
+  .radio-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .radio-row .form-label { margin-right: 4px; }
+  .radio-row label.period { flex: 0 0 auto; }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .actions form { display: inline; margin: 0; }
+  .actions button { height: 28px; padding: 0 10px; font-size: 12px; }
+
+  /* 学生详情 */
+  .student-summary { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 600;
+    flex-shrink: 0;
+    border: 1px solid #cfe0f3;
+  }
+  .student-info h2 { margin: 0; font-size: 20px; color: #173a63; }
+  .student-info p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .summary-metrics { margin-left: auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .summary-metrics .totals { margin: 0; }
+  .week-picker { display: inline; margin: 0; }
+  .week-block { border: 1px solid #e1e8f0; margin-bottom: 14px; }
+  .week-block:last-child { margin-bottom: 0; }
+  .week-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: #f7f9fc;
+    padding: 8px 12px;
+    border-bottom: 1px solid #e1e8f0;
+  }
+  .week-head .totals { margin: 0; }
+
+  /* 修改密码 */
+  .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+  .settings-grid .card { margin-bottom: 0; }
+  .hint-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.9; }
+
+  /* 提示条 */
+  .banner { padding: 10px 14px; border-radius: 3px; margin-bottom: 16px; font-size: 13px; border-left: 3px solid; }
+  .banner.ok { background: #edf8ee; border: 1px solid #c8e6c9; border-left-color: var(--success); color: #1e5e22; }
+  .banner.err { background: #fdf0ef; border: 1px solid #f3c4c0; border-left-color: var(--danger); color: #a93226; }
+
+  /* 窄屏 */
+  @media (max-width: 980px) {
+    .topbar { height: auto; flex-wrap: wrap; padding: 10px 16px; }
+    .system-name span { display: none; }
+    .topbar-right { width: 100%; margin-left: 0; justify-content: flex-end; }
+    .layout { flex-direction: column; min-height: 0; }
+    .sidebar { width: 100%; height: auto; position: static; display: flex; flex-wrap: wrap; align-items: center; padding: 0 8px; }
+    .menu-title, .sidebar-foot { display: none; }
+    .side-nav { flex-direction: row; flex-wrap: wrap; }
+    .side-nav a { border-left: 0; border-bottom: 3px solid transparent; padding: 10px 12px; }
+    .side-nav a.active { border-bottom-color: var(--accent); }
+    .page-head { padding-top: 14px; }
+    .stat-grid, .grid-2, .settings-grid { grid-template-columns: 1fr; }
+    .period-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .container { padding-left: 16px; padding-right: 16px; }
+  }
 </style>
 {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-<header>
+<header class="topbar">
   <a class="brand" href="/" title="北方民族大学计算机科学与工程学院">
     <img class="brand-emblem" src="/static/brand/emblem.png" alt="北方民族大学计算机科学与工程学院院徽">
     <span class="brand-text">
@@ -64,21 +325,71 @@
     </span>
   </a>
   <span class="brand-divider" aria-hidden="true"></span>
-  <strong class="brand-system">学生缺勤登记系统</strong>
-  <nav>
+  <div class="system-name">
+    <strong>学生缺勤登记系统</strong>
+    <span>STUDENT ATTENDANCE SYSTEM</span>
+  </div>
+  <div class="topbar-right">
     <button type="button" class="header-back" onclick="goBack()" title="返回上一页">← 返回</button>
-    <a href="/">首页</a><a href="/export">导出报表</a>
-    {% if logged_in %}<a href="/settings">修改密码</a><a href="/logout" onclick="return confirmLogout(event)">退出登录</a>{% endif %}
-  </nav>
+    {% if logged_in %}
+    <span class="user-chip">管理员</span>
+    <a href="/settings">修改密码</a>
+    <a href="/logout" onclick="return confirmLogout(event)">退出登录</a>
+    {% endif %}
+  </div>
 </header>
-<main>
-  {% if msg %}<div class="banner ok">{{ msg }}</div>{% endif %}
-  {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
-  {% block content %}{% endblock %}
-</main>
-<footer class="site-footer">
-  北方民族大学计算机科学与工程学院 · 学生缺勤登记系统
-</footer>
+
+{% set path = request.url.path %}
+<div class="layout">
+  <aside class="sidebar">
+    <div class="menu-title">教务管理</div>
+    <nav class="side-nav">
+      <a href="/" class="{% if path == '/' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
+        工作台
+      </a>
+      <a href="/#roster" class="{% if path.startswith('/student') or path.startswith('/search') %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg>
+        学生名单
+      </a>
+      <a href="/#export" class="{% if path.startswith('/export') %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6V2zm7 1.5V7h3.5L13 3.5zM8 11h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>
+        缺勤报表
+      </a>
+      <a href="/settings" class="{% if path.startswith('/settings') %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg>
+        修改密码
+      </a>
+    </nav>
+    <div class="sidebar-foot">
+      学生缺勤登记系统<br>
+      <span>v1.0</span>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <div class="breadcrumb">
+      <div class="container">当前位置：{% block breadcrumb %}<a href="/">首页</a>{% endblock %}</div>
+    </div>
+    <div class="page-head container">
+      <div>
+        <h1>{% block page_title %}工作台{% endblock %}</h1>
+        <p>{% block page_desc %}学生缺勤登记与统计管理{% endblock %}</p>
+      </div>
+    </div>
+    <main class="main container">
+      {% block banners %}
+      {% if msg %}<div class="banner ok">{{ msg }}</div>{% endif %}
+      {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
+      {% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer container">
+      北方民族大学计算机科学与工程学院 · 学生缺勤登记系统
+    </footer>
+  </div>
+</div>
+
 <script>
 (function () {
   var allowLeave = false;
