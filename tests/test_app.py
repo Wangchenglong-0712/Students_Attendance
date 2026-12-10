@@ -1117,6 +1117,19 @@ def test_roster_is_shown_in_modal(tmp_path):
     assert "导出学生信息表" in home.text
 
 
+def test_roster_modal_has_search(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    home = client.get("/")
+
+    assert 'id="roster-search"' in home.text
+    assert 'id="roster-search-hint"' in home.text
+    assert 'id="roster-table"' in home.text
+    assert 'id="roster-empty"' in home.text
+    assert "输入姓名、学号、专业或班级筛选" in home.text
+    assert 'data-search="2023010101 张三 计算机 2班 2023"' in home.text
+
+
 def test_students_export_with_extra_columns(tmp_path):
     client = make_client(tmp_path)
     header = HEADER + ["联系电话"]

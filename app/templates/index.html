@@ -99,14 +99,19 @@
   </div>
   <div class="modal-body">
     {% if students %}
+    <div class="roster-search">
+      <input type="text" id="roster-search" placeholder="输入姓名、学号、专业或班级筛选"
+             autocomplete="off">
+      <span class="form-hint" id="roster-search-hint">共 {{ count }} 人</span>
+    </div>
     <div class="table-wrap">
-      <table>
+      <table id="roster-table">
         <thead>
           <tr><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>年级</th><th>操作</th></tr>
         </thead>
         <tbody>
           {% for s in students %}
-          <tr>
+          <tr data-search="{{ s['student_id'] }} {{ s['name'] }} {{ s['major'] or '' }} {{ s['class_name'] or '' }} {{ s['grade'] or '' }}">
             <td><a href="/student/{{ s['student_id'] }}">{{ s['student_id'] }}</a></td>
             <td><a href="/student/{{ s['student_id'] }}">{{ s['name'] }}</a></td>
             <td>{{ s['major'] }}</td>
@@ -118,6 +123,7 @@
         </tbody>
       </table>
     </div>
+    <p class="muted" id="roster-empty" hidden>没有匹配的学生。</p>
     {% else %}
     <p class="muted">尚未导入信息表。</p>
     {% endif %}
@@ -131,6 +137,31 @@
 
   var rosterLink = document.querySelector('[data-open-roster]');
   var previousActive = null;
+  var search = document.getElementById('roster-search');
+  var searchHint = document.getElementById('roster-search-hint');
+  var searchEmpty = document.getElementById('roster-empty');
+  var rosterRows = Array.prototype.slice.call(
+    document.querySelectorAll('#roster-table tbody tr'));
+
+  function filterRoster() {
+    if (!search) return;
+    var query = search.value.trim().toLowerCase();
+    var shown = 0;
+    rosterRows.forEach(function (row) {
+      var text = (row.getAttribute('data-search') || '').toLowerCase();
+      var match = !query || text.indexOf(query) !== -1;
+      row.hidden = !match;
+      if (match) shown++;
+    });
+    if (searchHint) {
+      searchHint.textContent = query
+        ? ('匹配 ' + shown + ' 人')
+        : ('共 ' + rosterRows.length + ' 人');
+    }
+    if (searchEmpty) searchEmpty.hidden = shown !== 0;
+  }
+
+  if (search) search.addEventListener('input', filterRoster);
 
   function setRosterActive() {
     if (previousActive) return;
@@ -158,6 +189,11 @@
       dialog.setAttribute('open', '');
     }
     setRosterActive();
+    if (search) {
+      search.value = '';
+      filterRoster();
+      search.focus();
+    }
     if (window.location.hash !== '#roster') {
       window.history.replaceState(
         null, '',
