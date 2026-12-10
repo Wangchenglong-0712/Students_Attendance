@@ -288,6 +288,16 @@ def create_app(db_path=None) -> FastAPI:
         return _redirect("/settings", msg="学期开始日期已保存")
 
     # ---------- 导出 ----------
+    @app.get("/students/export")
+    def export_students():
+        data = services.export_students(app.state.conn)
+        filename = urllib.parse.quote("学生信息表.xlsx")
+        return Response(
+            content=data,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition":
+                     f"attachment; filename*=UTF-8''{filename}"})
+
     @app.get("/export")
     def export(week: int = None):
         if week is not None and week < 1:

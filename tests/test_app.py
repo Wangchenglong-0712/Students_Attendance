@@ -59,6 +59,8 @@ def test_protected_pages_redirect_to_login(tmp_path):
     # 未登录时导出同样被拦截
     resp = client.get("/export", follow_redirects=False)
     assert resp.headers["location"] == "/login"
+    resp = client.get("/students/export", follow_redirects=False)
+    assert resp.headers["location"] == "/login"
 
 
 def test_login_page_accessible_without_cookie(tmp_path):
@@ -1095,3 +1097,62 @@ def test_export_empty_roster(tmp_path):
     client = make_client(tmp_path)
     resp = client.get("/export")
     assert resp.status_code == 200
+
+
+# ---------- 学生名单弹窗与信息表导出 ----------
+
+def test_roster_is_shown_in_modal(tmp_path):
+    client = make_client(tmp_path)
+    import_roster(client)
+    home = client.get("/")
+
+    # 名单放在默认隐藏的 dialog 中，由“学生名单”菜单触发
+    assert '<dialog id="roster-dialog"' in home.text
+    assert 'href="/#roster"' in home.text
+    assert "data-open-roster" in home.text
+    assert "张三" in home.text              # 弹窗内容已渲染，但默认不显示
+
+    # 弹窗内有导出学生信息表入口
+    assert 'href="/students/export"' in home.text
+    assert "导出学生信息表" in home.text
+
+
+def test_students_export_with_extra_columns(tmp_path):
+    client = make_client(tmp_path)
+    header = HEADER + ["联系电话"]
+    roster = [
+        header,
+        ["张三", "2023010101", "计算机", "2班", "2023", "13800000001"],
+        ["李四", "2023010102", "软件", "1班", "2023", ""],
+        ["王五", "2024010101", "网络", "2班", "2024", "13800000003"],
+    ]
+    import_roster(client, roster)
+
+    resp = client.get("/students/export")
+    assert resp.status_code == 200
+    assert "spreadsheetml" in resp.headers["content-type"]
+    assert "attachment" in resp.headers["content-disposition"]
+
+    wb = load_workbook(io.BytesIO(resp.content))
+    ws = wb.active
+    assert ws.title == "学生名单"
+    rows = list(ws.iter_rows(values_only=True))
+    assert list(rows[0]) == ["学号", "姓名", "专业", "班级", "年级", "联系电话"]
+
+    by_sid = {r[0]: r for r in rows[1:]}
+    assert by_sid["2023010101"][1] == "张三"
+    assert by_sid["2023010101"][5] == "13800000001"
+    assert by_sid["2023010102"][5] in ("", None)
+    assert by_sid["2024010101"][5] == "13800000003"
+    wb.close()
+
+
+def test_students_export_empty_roster(tmp_path):
+    client = make_client(tmp_path)
+    resp = client.get("/students/export")
+    assert resp.status_code == 200
+    wb = load_workbook(io.BytesIO(resp.content))
+    rows = list(wb.active.iter_rows(values_only=True))
+    assert list(rows[0]) == ["学号", "姓名", "专业", "班级", "年级"]
+    assert len(rows) == 1
+    wb.close()

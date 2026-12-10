@@ -146,6 +146,65 @@
     font-weight: normal;
     white-space: nowrap;
   }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 18px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 3px;
+    font-size: 14px;
+  }
+  .btn:hover { background: #174a85; color: #fff; text-decoration: none; }
+
+  /* 弹窗 */
+  dialog.modal {
+    width: 94vw;
+    max-width: 1100px;
+    max-height: 86vh;
+    border: 0;
+    border-radius: 6px;
+    padding: 0;
+    color: var(--text);
+    box-shadow: 0 30px 80px rgba(0,0,0,.35);
+  }
+  dialog.modal::backdrop { background: rgba(10,22,38,.55); }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+    background: #f7f9fc;
+    border-bottom: 1px solid var(--panel-border);
+    border-left: 3px solid var(--primary);
+  }
+  .modal-head h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #173a63;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-actions { display: flex; align-items: center; gap: 10px; }
+  .modal-close {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    color: #6b7a8c;
+    font-size: 22px;
+    line-height: 1;
+  }
+  .modal-close:hover { background: #eef2f7; color: #173a63; }
+  .modal-body {
+    padding: 16px 18px 18px;
+    overflow: auto;
+    max-height: calc(86vh - 64px);
+  }
 
   /* 统计卡 */
   .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
@@ -312,6 +371,8 @@
     .stat-grid, .grid-2, .settings-grid { grid-template-columns: 1fr; }
     .period-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .container { padding-left: 16px; padding-right: 16px; }
+    .modal-head { flex-wrap: wrap; }
+    .modal-actions { width: 100%; justify-content: flex-end; }
   }
 </style>
 {% block extra_head %}{% endblock %}
@@ -349,7 +410,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
         工作台
       </a>
-      <a href="/#roster" class="{% if path.startswith('/student') or path.startswith('/search') %}active{% endif %}">
+      <a href="/#roster" data-open-roster class="{% if path.startswith('/student') or path.startswith('/search') %}active{% endif %}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg>
         学生名单
       </a>

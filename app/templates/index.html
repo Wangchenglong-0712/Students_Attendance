@@ -89,12 +89,15 @@
   </div>
 </div>
 
-<div class="card" id="roster">
-  <div class="card-head">
-    <h2>当前名单</h2>
-    <span class="badge">{{ count }} 人</span>
+<dialog id="roster-dialog" class="modal" aria-labelledby="roster-title">
+  <div class="modal-head">
+    <h2 id="roster-title">学生名单 <span class="badge">{{ count }} 人</span></h2>
+    <div class="modal-actions">
+      <a class="btn" href="/students/export">导出学生信息表</a>
+      <button type="button" class="modal-close" data-close-roster aria-label="关闭">×</button>
+    </div>
   </div>
-  <div class="card-body">
+  <div class="modal-body">
     {% if students %}
     <div class="table-wrap">
       <table>
@@ -119,5 +122,93 @@
     <p class="muted">尚未导入信息表。</p>
     {% endif %}
   </div>
-</div>
+</dialog>
+
+<script>
+(function () {
+  var dialog = document.getElementById('roster-dialog');
+  if (!dialog) return;
+
+  var rosterLink = document.querySelector('[data-open-roster]');
+  var previousActive = null;
+
+  function setRosterActive() {
+    if (previousActive) return;
+    previousActive = document.querySelector('.side-nav a.active');
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.side-nav a.active'),
+      function (a) { a.classList.remove('active'); });
+    if (rosterLink) rosterLink.classList.add('active');
+  }
+
+  function restoreActive() {
+    if (!previousActive) return;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.side-nav a.active'),
+      function (a) { a.classList.remove('active'); });
+    previousActive.classList.add('active');
+    previousActive = null;
+  }
+
+  function openRoster(event) {
+    if (event) event.preventDefault();
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    setRosterActive();
+    if (window.location.hash !== '#roster') {
+      window.history.replaceState(
+        null, '',
+        window.location.pathname + window.location.search + '#roster');
+    }
+  }
+
+  function closeRoster() {
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    restoreActive();
+    if (window.location.hash === '#roster') {
+      window.history.replaceState(
+        null, '', window.location.pathname + window.location.search);
+    }
+  }
+
+  window.openRoster = openRoster;
+  window.closeRoster = closeRoster;
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll('[data-open-roster]'),
+    function (link) { link.addEventListener('click', openRoster); });
+  Array.prototype.forEach.call(
+    document.querySelectorAll('[data-close-roster]'),
+    function (btn) { btn.addEventListener('click', closeRoster); });
+
+  dialog.addEventListener('click', function (event) {
+    if (event.target === dialog) closeRoster();
+  });
+
+  dialog.addEventListener('close', function () {
+    restoreActive();
+    if (window.location.hash === '#roster') {
+      window.history.replaceState(
+        null, '', window.location.pathname + window.location.search);
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    if (window.location.hash === '#roster') {
+      if (!dialog.open) openRoster();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  });
+
+  if (window.location.hash === '#roster') openRoster();
+})();
+</script>
 {% endblock %}

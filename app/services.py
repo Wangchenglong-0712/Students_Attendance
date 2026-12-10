@@ -539,3 +539,36 @@ def export_report(conn: sqlite3.Connection, week=None) -> bytes:
     wb.save(out)
     wb.close()
     return out.getvalue()
+
+
+def export_students(conn: sqlite3.Connection) -> bytes:
+    """导出学生信息表：核心字段 + 导入时保留的额外列。"""
+    students = sorted(list_students(conn), key=_export_sort_key)
+    extra_keys: list = []
+    extras: dict = {}
+    for s in students:
+        try:
+            extra = json.loads(s["extra_json"] or "{}")
+        except (TypeError, ValueError):
+            extra = {}
+        if not isinstance(extra, dict):
+            extra = {}
+        extras[s["student_id"]] = extra
+        for key in extra:
+            if key not in extra_keys:
+                extra_keys.append(key)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "学生名单"
+    ws.append(["学号", "姓名", "专业", "班级", "年级"] + extra_keys)
+    for s in students:
+        extra = extras.get(s["student_id"], {})
+        ws.append([s["student_id"], s["name"], s["major"] or "",
+                   s["class_name"] or "", s["grade"] or ""]
+                  + [extra.get(k, "") for k in extra_keys])
+
+    out = io.BytesIO()
+    wb.save(out)
+    wb.close()
+    return out.getvalue()
